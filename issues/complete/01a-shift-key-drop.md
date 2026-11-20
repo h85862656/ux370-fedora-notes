@@ -4,7 +4,7 @@
 **認領視窗**：（早期檔案，未記錄；檔案建立於 2026-07-12）
 **備註 Note**：本機已修復（binary patch），已回報上游，尚未合併
 
-**⚠️ 目前系統實際狀態（2026-07-21 起）：本機暫時換回原始 200ms bug 版本（有加 debug log，見 [`patches/ibus-chewing-shift-debug-log.patch`](../../patches/ibus-chewing-shift-debug-log.patch)），不是上面說的 500ms 修復版！這是刻意為之，目的是實際蒐集真實掉鍵樣本回覆上游，見下方「進度追蹤」2026-07-21 那一段。研究結束後要記得換回 500ms 修復版，重新套用 [`patches/ibus-chewing-shift-500ms.patch`](../../patches/ibus-chewing-shift-500ms.patch)。**
+**⚠️ 2026-11-20 更新：已結束實測階段。** 本機已換回官方原版 `ibus-chewing`（含原始 200ms 門檻），不再是客製 debug binary。詳見下方「進度追蹤」2026-11-20 那一段。若未來又重現掉鍵，新開 Claude session 直接讀這個檔案即可接續，不用重新診斷。
 
 ## 症狀
 
@@ -121,8 +121,11 @@ dnf history list | grep -i chewing
   7. **比對使用者描述的重現情境跟程式碼邏輯，發現落差**：使用者具體描述原本的重現方式是「按下放開一個文字鍵、過 3 秒、再按下放開一個 Shift 鍵」，這樣就無法切換。追蹤 `ibus_chewing_pre_edit_process_key` 裡 `keyLast`/`keyLastTs` 的更新時機，發現時間差計算的起點是「Shift 自己被按下的那一刻」，跟前一個文字鍵按下的時間點無關——照程式碼邏輯，這個情境理論上不該觸發 200ms 門檻失敗。**這跟使用者記憶中原本 ~90% 失敗率的重現方式對不上，目前尚未解開，是還沒解決的疑點**。
   8. **低電量「打字變順但功耗沒降」的新觀察與初步驗證**：使用者回報電量 16%、省電模式下打字手感比以前同條件下順，但 batt-watt 擴充功能顯示的瓦數沒有明顯下降，因此推測「kernel 在低電量時可能沒有像以前一樣做降頻」。用 `sudo turbostat --interval 1 --num_iterations 10` 實測：`Bzy_MHz` 穩定在 800-890MHz、`PkgWatt` 約 1.3-1.7W，都符合省電模式該有的行為，**排除了「CPU 沒有降頻」這個字面上的假設**。改提出修正版假設：可能是某次 kernel 更新調整了 cpuidle `menu` governor 對「要不要進入最深的 C9/C10 閒置狀態」的判斷（硬體限制 C10 喚醒延遲超過 1ms），在不太影響整體耗電的前提下減少了深度閒置造成的按鍵延遲——**這個假設目前還沒有實測資料驗證**（需要在真正掉鍵當下比對 C-state 分佈），先記錄下來，尚未結案。
   9. **確認即將進行的系統更新不會動到目前的 debug binary**：透過 `pkcon get-updates` 檢查 GNOME Software 已下載、待重開機套用的更新清單，確認裡面**沒有** `ibus-chewing`、`gnome-shell`、`mutter`，所以重開機不會覆蓋掉目前手動置換的 debug binary。清單裡有 kernel 從 `7.1.3-201.fc44` 跳到 `7.1.4-200.fc44`（其餘為 bluez、openssh、openssl 等系統套件），對正在追的 C-state 假設是一個新變數，重開機後如果體感又有變化要留意可能是這個原因。
-- **下一步（尚未執行）**：
-  - 讓目前的 debug 版繼續在背景蒐集真實 `interval-check` DROPPED 樣本，尤其是電量低、離線用電池的情境。
-  - 找到足夠樣本，或能重現使用者原本描述的重現方式後，重新測 C-state（`turbostat`/`cpupower idle-info`）分佈佐證延遲假設，解開第 7 點的落差。
-  - 蒐集齊後整理回覆 kanru（Codeberg #302）。
-  - **研究結束後記得把 binary 換回 500ms 修復版**（重新套用 [`patches/ibus-chewing-shift-500ms.patch`](../../patches/ibus-chewing-shift-500ms.patch)、重新編譯部署），不要讓系統長期停留在故意重現 bug 的狀態。build 環境沿用「重建步驟」章節。
+- **2026-11-20：結束實測階段，結論與處置**：距離 2026-07-21 部署 debug 版已過 4 個月，複查結果：
+  - binary 時間戳仍是 `2026-07-21 03:15:25`，確認 4 個月來沒被任何更新覆蓋，程式碼邏輯（200ms 門檻）完全沒變。
+  - `/tmp/shift-debug.log` 因 tmpfs + 系統重開機/定期清理，只保留當天（2026-11-20）的 204 筆紀錄；其中代表真實掉鍵的 `interval-check` 分支 **DROPPED 次數為 0**。
+  - 使用者主觀回報：這幾個月日常使用（含低電量/省電模式）下**完全沒再感受到掉鍵**，跟 2026-07-21 之前「單按幾乎必掉」的體感截然不同。
+  - 同期系統更新（`rpm -q --last`）：kernel 由 7.1.x 系列累積更新到 `7.3.3-200.fc44`、`gnome-shell` 更新到 `50.6-1.fc44`（10/23）、`mutter` 更新到 `50.6-2.fc44`（10/29）；`ibus-chewing` 套件本身完全沒更新。
+  - **結論**：程式碼沒變但掉鍵消失，時間點跟 kernel/GNOME Shell/mutter 多次更新重疊，支持 7/13 提出的「kernel C-state/排程延遲」假設——很可能是上游系統更新間接改善了按鍵時間量測的延遲，而非 ibus-chewing 本身被修復。
+  - **處置**：因為已經 4 個月沒重現，選擇讓系統恢復乾淨狀態，執行 `dnf reinstall ibus-chewing` 換回官方原版（200ms 門檻），不再維護客製 patch。若未來又出現掉鍵，`patches/` 底下的 500ms patch 跟 debug-log patch 都還在，照本檔案「重建步驟」重新操作即可。
+- **狀態：此項目的實測與診斷告一段落**，暫無待執行事項。若未來重現掉鍵，流程是：先確認是否跟本次一樣（接電源/電量/電源模式相關），再視情況套用 `patches/ibus-chewing-shift-500ms.patch`（治標）或重新套用 `patches/ibus-chewing-shift-debug-log.patch` 蒐集新樣本，蒐集足夠證據後再決定是否回覆/catch up kanru（Codeberg #302，目前仍停在 2026-07-13 那則回覆，尚未更新最新發現）。
