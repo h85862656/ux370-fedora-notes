@@ -520,19 +520,74 @@ intel_ish_ipc 0000:00:13.0: ISH: hw start failed.
 
 **其他喚醒後的警告（不影響使用，先不處理）**：`usb 1-8: WARN: invalid context state…`、`Bluetooth: hci0: Reading supported features failed (-16)`。使用者不用藍牙。
 
+**核心 7.3.3 也驗證過（2026-11-11）**：系統更新從 7.2 系列跳到 7.3.3，休眠設定（`resume=`、兩個 dracut 設定檔）都自動套用；休眠喚醒後感測器晶片正常（`enum_devices_done OK`）。7.3.3 開機時出現過兩次 `snd_hda_intel 0000:00:1f.3: stream 7 dma error: 0x28`（7.2.15 的紀錄裡沒有），跟休眠無關，使用者確認聲音正常，先觀察。
+
+### 雙系統保護：Fedora 休眠時也能安全進 Windows（2026-11-11～23）
+
+使用者希望 Windows、Fedora 兩邊休眠時都能隨意切換到另一個系統開機。
+
+**問題**：Fedora 掛載一個分割區時，會把它的部分結構（哪些空間用掉、檔案放在哪）快取在記憶體。休眠時這份快取跟著凍結；如果休眠期間 Windows 改了那個分割區，Fedora 醒來後還以為分割區是睡前的樣子，照舊快取寫入，就可能蓋掉 Windows 寫的東西、弄亂檔案系統。當機不會有這個問題（快取直接消失，重開機重新讀），休眠才會（快取被完整保留下來再拿來用）。
+
+有風險的分割區：
+
+- **ESP（p2，`/boot/efi`）**：Fedora 預設開機後一直掛著；**Windows 每次開機都會寫入 ESP**（見下方 E4-2 實測）。萬一弄壞，可能兩邊都開不了機（個人資料不受影響，但要用 Live USB 修）
+- **C、D 槽（NTFS）**：只有在「檔案」App 點開過才會掛載。Windows 開機一定會寫 C 槽
+
+**最後的設定**（設定檔副本放在 [`patches/04f-hibernate-dualboot/`](../../patches/04f-hibernate-dualboot/)，含安裝位置）：
+
+| # | 設定 | 作用 | 還原方式 |
+| --- | --- | --- | --- |
+| E2 | `/etc/fstab` 的 ESP 那一行加上 `noauto,x-systemd.automount,x-systemd.idle-timeout=60` | ESP 平常不掛載，有程式存取才自動掛上，閒置 60 秒自動卸載 | 用 `/etc/fstab.bak-2026-11-11` 蓋回 |
+| E3b | `/etc/systemd/system/boot-efi.mount.d/unmount-before-sleep.conf`：`Conflicts=sleep.target`、`Before=sleep.target` | 睡眠／休眠前一定先卸載 ESP | 刪檔、`systemctl daemon-reload` |
+| E3c | GNOME 設定 `org.gnome.settings-daemon.plugins.housekeeping ignore-paths` = `['/boot/efi']` | GNOME 磁碟空間檢查不再碰 ESP（它是閒置卸載失效的元兇，見下） | 設回 `[]` |
+| E3d | `run-media-h8586-Data.mount.d/` 與 `run-media-h8586-Win11\x20OS.mount.d/` 底下同樣的 `unmount-before-sleep.conf` | 睡眠／休眠前自動退出 D 槽、C 槽 | 刪資料夾、`daemon-reload` |
+| E3e | `/etc/udisks2/mount_options.conf`：C 槽 UUID `0AA4E98FA4E97E17` 設 `defaults=ro` | C 槽在 Fedora 一律唯讀（可以看、可以複製出來，不能改） | 刪檔 |
+| E3f | `/usr/local/libexec/ux370-check-mounts-after-resume` ＋ `ux370-check-mounts-after-resume.service`（掛在 hibernate／hybrid-sleep／suspend-then-hibernate） | 喚醒後檢查：休眠前退出失敗的 ESP、D 槽，醒來再試一次；還是退不掉就跳「休眠檢查」重要通知 | `systemctl disable` 後刪兩個檔 |
+
+E3b、E3d 用的是 systemd 正式的單元互斥機制，沒有用 `/usr/lib/systemd/system-sleep/` 的腳本——systemd 官方文件說放在那裡的腳本「應視為 hack」。
+
+**實驗過程**：
+
+| 測試 | 結果 |
+| --- | --- |
+| E3：改完 E2 重開機 | 開機 2 秒 `systemd-logind` 讀一次 ESP 把它掛上，之後**一直不卸載**。`fuser`、`lsof`、inotify 都查不到有程式佔用 |
+| 手動卸載後觀察 3 分鐘 | 沒有程式再把它掛回來 → 推測有程式定期「探頭」，讓 60 秒閒置計時一直重來，但探頭不會觸發掛載 |
+| 查 9 天的系統紀錄（2026-11-20） | 觸發掛載的只有 `systemd-logind`（開機一次）和 **`gsd-housekeeping`（GNOME 磁碟空間檢查，大約每分鐘檢查一次各掛載點的剩餘空間）**；ESP 剛閒置卸載，同一秒就被它掛回來 |
+| E3c 之後兩天（2026-11-21～22） | 只有每天的 `updatedb`（`locate` 的檔案索引）掛過 ESP，60～81 秒後就自動卸載，`gsd-housekeeping` 不再出現 |
+| E4-0：故意用 root 程式站在 ESP 裡再休眠 | 休眠前卸載失敗（`Failed unmounting boot-efi.mount`），**系統照樣休眠**，不會取消 |
+| E4-1：讓 ESP 掛上後馬上休眠 | 休眠前 0.03 秒內卸載完成，才進入 `sleep.target` |
+| 使用者自己測：「檔案」App 停在 C 槽時休眠 | C 槽退出失敗、D 槽成功；「檔案」離開 C 槽後再休眠，C 槽就退出成功 |
+| E3f：用小程式佔住 D 槽再休眠 | 休眠前退出失敗 → 醒來後檢查程式再試一次，還是失敗 → 跳出通知（使用者截圖確認） |
+| **E4-2：Fedora 休眠 → 進 Windows → 關機 → 回 Fedora**（2026-11-23） | Fedora 正常接續。Windows 在 Fedora 休眠期間改了 ESP 的 `EFI/Microsoft/Boot/BCD` 和 `CIPolicies`（新增 2 個項目）。`fsck.vfat -n` 前後：250 → 252 個檔案、0 個錯誤 |
+
+E4-2 證明了兩件事：Windows 每次開機都會寫 ESP，所以這個風險是真的；以及休眠前卸載 ESP 確實有效。
+
+（`find` 顯示 Windows 寫入的檔案時間是 21:18，比實際的 13:18 晚 8 小時：Windows 用當地時間寫 FAT 時間戳記，Fedora 當成 UTC 讀，只是顯示差異。）
+
+**設計取捨（為什麼不用其他做法）**：
+
+- **不做「關不了燈就取消休眠」**：電量剩 2% 時系統會自動休眠（UPower `CriticalPowerAction=Auto`、`PercentageAction=2.0`）。這時被取消，沒人在電腦前，電池會直接耗盡斷電。將來若設定「蓋上螢幕一段時間轉休眠」，被取消會讓筆電在包包裡一直開著
+- **不做「休眠前跳通知」**：從卸載失敗到開始休眠只有 0.01 秒，螢幕也已經準備關閉，看不到
+- **不做強制卸載（lazy unmount）**：C、D 槽的 `ntfs-3g` 是獨立程式，硬拔後它還會帶著舊快取在背景運作，醒來仍可能照舊快取寫入
+- **E3f 的資源**：試跑時曾量到記憶體最高 799～887 MB。原因是剛從休眠醒來，系統紀錄檔要從硬碟讀進快取，這部分系統隨時可以回收；醒著時同樣的查詢只要 0.04 秒、42 MB。改成「只查單一掛載單元的最後幾筆紀錄」量起來沒有比較省，所以維持原版
+
 ### 使用注意事項
 
-- **怎麼休眠**：GNOME 預設沒有「休眠」按鈕，目前用指令 `systemctl hibernate`。電源燈熄滅後再開機，GRUB 選 Fedora
+- **怎麼休眠**：GNOME 預設沒有「休眠」按鈕，目前用指令 `systemctl hibernate`。電源燈熄滅後再開機，要接續 Fedora 時 GRUB 選 Fedora（中間也可以先進 Windows，見下方「雙系統」）
 - **核心更新後先重開機再休眠**：喚醒用的核心必須和休眠時同一版。用「軟體」App 更新會在重開機時安裝，本來就會重開，不用特別注意；只有用終端機 `dnf` 更新時要記得
 - **雙系統**：
-  - Windows 休眠時，不要在 Fedora 打開（掛載）C、D 槽（NTFS）。在「檔案」裡點一下就會掛載，而且是可寫入的。原因見 04a「為什麼只需要關快速啟動」
-  - Fedora 休眠時，目前 ESP（p2，`/boot/efi`）仍一直掛載著。這段期間 Windows 如果改了 ESP，Fedora 喚醒後可能弄壞它 → 待辦：ESP 改成用到才掛載
-- 使用者希望兩邊休眠時都能隨意切換到另一個系統開機
+  - **Fedora 休眠時，可以直接進 Windows**：ESP、C 槽、D 槽在休眠前都會自動退出
+  - 唯一例外：休眠那一刻有程式正在使用 C、D 槽的檔案（例如「檔案」App 停在 D 槽、正在播 D 槽的影片），那一個就退不掉。醒來後會跳「休眠檢查」通知；看到通知時，如果休眠期間進過 Windows 並改過那個槽，先不要在 Fedora 存檔進去，關掉用到它的程式後重新開機。C 槽在 Fedora 是唯讀的，就算沒退出也不會被寫壞
+  - **Windows 休眠時，不要在 Fedora 打開 D 槽**（可寫入）。C 槽在 Fedora 一律唯讀，打開只會看到舊內容，不會寫壞。原因見 04a「為什麼只需要關快速啟動」
+  - Fedora 只讀 C 槽、不能寫入。需要從 Fedora 改 C 槽時，要先刪掉 E3e 的設定檔
+- **開機出問題時**：D 槽根目錄有 `Fedora緊急救援交接_2026-11-22.txt`（列出所有變更、A/B/C 三種狀況的處理方式），可以整段貼給 Claude
 
 **04f 剩下的事**：
 
-- [ ] ESP 改成用到才自動掛載（systemd automount），讓 Fedora 休眠時也能放心進 Windows
+- [x] ESP 改成用到才自動掛載，Fedora 休眠時可以放心進 Windows（2026-11-23 完成，含 C、D 槽）
 - [ ] 討論要不要在 GNOME 加「休眠」按鈕，以及蓋上螢幕時要睡眠還是休眠
+- [ ] 決定 C、D 槽要不要改成只在休眠時退出（目前一般睡眠也會退出，醒來要在「檔案」重新點開）
+- [ ] 04f 完工後：在 README「共同背景知識」新增「開機失敗時的各種還原方式」頁面（先不寫 Acronis 映像還原）；處理 D 槽兩份交接檔
 
 ## 04g. 04a~04f 都完成後，再討論要不要挪一塊空間裝 Chrome OS Flex 或 Android-x86
 
@@ -550,6 +605,11 @@ intel_ish_ipc 0000:00:13.0: ISH: hw start failed.
 - 休眠用的 swap 分割區佔用 24 GiB 磁碟空間（2026-10-22 定案，原估 16 GB）——這是磁碟成本，不是 CPU/RAM/耗電成本。
 - 2026-10-23 起 swap 分割區已自動啟用（見 04f）。它的優先順序最低，只有 zram 用完才會寫入，平常不增加 CPU、RAM 或耗電。
 - 04f 的休眠設定（2026-11-11）只改了開機參數和開機映像的內容，**沒有新增常駐程式、服務或計時器**。感測器晶片驅動改在主系統階段才載入，開機時間沒有可察覺的差別。
+- 04f 的雙系統保護（2026-11-23）**也沒有常駐程式**：
+  - ESP 自動掛載的監聽器由核心的 autofs 提供，不另外佔資源；ESP 掛上時會做一次快速檢查（不到 1 秒），目前大約每天一次（`updatedb`）
+  - 休眠前退出 ESP、C、D 槽只是 systemd 的單元規則，平常不執行任何東西
+  - GNOME 磁碟空間檢查忽略 ESP，反而每分鐘少檢查一個位置
+  - 喚醒後檢查只在每次休眠醒來時執行一次，實測 1.8～2 秒、CPU 0.7～1 秒；記憶體最高值主要是把系統紀錄讀進快取（可隨時回收）。醒著時完全不執行，沒有計時器、不輪詢
 
 ## 附錄：備份工具比較（2026-10-15 評估）
 

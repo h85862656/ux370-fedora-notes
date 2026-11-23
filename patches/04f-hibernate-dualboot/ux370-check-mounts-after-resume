@@ -1,0 +1,49 @@
+#!/bin/bash
+# 休眠喚醒後檢查：休眠前沒退出成功的 ESP、D 槽，喚醒後再試著退出一次；
+# 還是退不掉就跳桌面通知提醒使用者。（ux370-fedora-notes 04f）
+# 由 ux370-check-mounts-after-resume.service 在每次休眠喚醒後執行一次。
+
+USER_NAME=h8586
+USER_ID=$(id -u "$USER_NAME")
+TAG=ux370-resume-check
+
+# 找出這次休眠開始的時間（系統紀錄裡最後一次 "Performing sleep operation"）
+SLEEP_TS=$(journalctl -b -t systemd-sleep -g "Performing sleep operation" -n 1 -o short-unix --no-pager -q | awk '{print int($1)}')
+if [ -z "$SLEEP_TS" ]; then
+    logger -t "$TAG" "找不到這次休眠的開始時間，跳過檢查"
+    exit 0
+fi
+
+problems=()
+
+# $1=系統內部的掛載名稱  $2=給人看的名稱
+check() {
+    local unit="$1" name="$2"
+    # 只處理「休眠前退出失敗」的情況，喚醒後才被別的程式掛上的不算
+    if ! journalctl -b -u "$unit" --since "@$((SLEEP_TS - 60))" -g "Failed unmounting" -q --no-pager | grep -q .; then
+        return
+    fi
+    if ! systemctl is-active -q "$unit"; then
+        logger -t "$TAG" "$name 休眠前沒退出，但現在已經不在掛載狀態"
+        return
+    fi
+    logger -t "$TAG" "$name 休眠前沒退出，喚醒後再試一次"
+    systemctl stop "$unit"
+    if systemctl is-active -q "$unit"; then
+        logger -t "$TAG" "$name 喚醒後還是退不掉，通知使用者"
+        problems+=("$name")
+    else
+        logger -t "$TAG" "$name 已在喚醒後退出"
+    fi
+}
+
+check boot-efi.mount "開機分割區（ESP）"
+check run-media-h8586-Data.mount "D 槽"
+
+if [ ${#problems[@]} -gt 0 ]; then
+    list=$(IFS='、'; echo "${problems[*]}")
+    runuser -u "$USER_NAME" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$USER_ID/bus" \
+        notify-send -a "休眠檢查" -u critical -i dialog-warning "休眠喚醒提醒" \
+        "休眠前${list}沒有退出（當時有程式正在使用）。如果休眠期間你進過 Windows 並改過它，請先不要在 Fedora 存檔進去，關掉用到它的程式後重新開機。"
+fi
+exit 0
