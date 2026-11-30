@@ -1,47 +1,83 @@
 #!/bin/bash
-# 休眠喚醒後檢查：休眠前沒退出成功的 ESP、D 槽，喚醒後再試著退出一次；
-# 還是退不掉就跳桌面通知提醒使用者。（ux370-fedora-notes 04f）
-# 由 ux370-check-mounts-after-resume.service 在每次休眠喚醒後執行一次。
+# 休眠喚醒後檢查（ux370-fedora-notes 04f）
+#
+# 開始暫停或休眠前，systemd 會自動退出 ESP、D 槽（Conflicts=sleep.target）。
+# 退出失敗的話（當時有程式正在使用），它會帶著舊的快取一起休眠；
+# 休眠期間如果進過 Windows 改了它，Fedora 醒來後照舊快取寫入就會弄壞它。
+#
+# 這個程式在每次從暫停或休眠醒來後執行一次：
+#   1. 這次如果只有暫停、沒有真的休眠 → 不可能進過 Windows，什麼都不做
+#   2. ESP、D 槽還掛著，而且是「開始暫停或休眠前就掛著」的 → 再試著退出一次
+#   3. 還是退不掉 → 跳「休眠檢查」通知提醒使用者
+# 醒來後才被別的程式掛上的（例如 updatedb 讀 ESP）內容是新的，不處理。
+#
+# 設定 DRY_RUN=1 執行時只印出判斷結果，不退出、不通知（測試用）。
 
 USER_NAME=h8586
-USER_ID=$(id -u "$USER_NAME")
 TAG=ux370-resume-check
 
-# 找出這次休眠開始的時間（系統紀錄裡最後一次 "Performing sleep operation"）
-SLEEP_TS=$(journalctl -b -t systemd-sleep -g "Performing sleep operation" -n 1 -o short-unix --no-pager -q | awk '{print int($1)}')
-if [ -z "$SLEEP_TS" ]; then
-    logger -t "$TAG" "找不到這次休眠的開始時間，跳過檢查"
+say() { if [ -n "$DRY_RUN" ]; then echo "$*"; else logger -t "$TAG" "$*"; fi; }
+
+# 這次暫停或休眠的完整紀錄：每次都由 systemd 執行一次 systemd-sleep，
+# 每次執行有一個不會重複的「執行編號」。先查最後一筆的執行編號，
+# 再讀這個編號的全部紀錄（不管有幾筆都讀得到；都用索引查，很快）。
+# TEST_INVOCATION 只給測試用：指定要檢查哪一次的執行編號。
+INV=${TEST_INVOCATION:-$(journalctl -b -t systemd-sleep -n 1 -o cat --output-fields=_SYSTEMD_INVOCATION_ID --no-pager -q)}
+if [ -z "$INV" ]; then
+    say "找不到這次暫停或休眠的紀錄，略過檢查"
     exit 0
 fi
+# 時間用開機計時（微秒，monotonic），跟 systemd 記錄掛載時間用的是同一個時鐘，
+# 不受時鐘調整影響，也不會因為只比到「秒」而誤判。
+CYCLE=$(journalctl -b -t systemd-sleep _SYSTEMD_INVOCATION_ID="$INV" -o short-monotonic --no-pager -q)
+SLEEP_START=$(head -n 1 <<<"$CYCLE" | sed -nE 's/^\[ *([0-9]+)\.([0-9]{6})\].*/\1\2/p')
+if ! [[ "$SLEEP_START" =~ ^[0-9]+$ ]]; then
+    say "讀不到這次暫停或休眠的紀錄，略過檢查"
+    exit 0
+fi
+
+# 1. 這次有沒有真的休眠（直接休眠、先暫停再轉休眠、混合模式）
+if ! grep -qE "Performing sleep operation '(hibernate|hybrid-sleep)'" <<<"$CYCLE"; then
+    [ -n "$DRY_RUN" ] && say "這次只有暫停、沒有休眠，不需要檢查"
+    exit 0
+fi
+[ -n "$DRY_RUN" ] && say "這次有休眠，開始於 $(journalctl -b -t systemd-sleep _SYSTEMD_INVOCATION_ID="$INV" -o short --no-pager -q | head -n 1 | awk '{print $1, $2, $3}')"
 
 problems=()
 
 # $1=系統內部的掛載名稱  $2=給人看的名稱
 check() {
-    local unit="$1" name="$2"
-    # 只處理「休眠前退出失敗」的情況，喚醒後才被別的程式掛上的不算
-    if ! journalctl -b -u "$unit" --since "@$((SLEEP_TS - 60))" -g "Failed unmounting" -q --no-pager | grep -q .; then
-        return
-    fi
+    local unit="$1" name="$2" since
     if ! systemctl is-active -q "$unit"; then
-        logger -t "$TAG" "$name 休眠前沒退出，但現在已經不在掛載狀態"
+        [ -n "$DRY_RUN" ] && say "$name：沒有掛載，沒問題"
         return
     fi
-    logger -t "$TAG" "$name 休眠前沒退出，喚醒後再試一次"
+    # 真正掛上的時間。注意不能用 ActiveEnterTimestamp：開始暫停或休眠前
+    # 退出失敗時，systemd 會把那一刻重新記成「進入掛載狀態」的時間。
+    since=$(systemctl show "$unit" -P InactiveExitTimestampMonotonic)
+    # 2. 醒來後才掛上的，內容是新的，不處理
+    if [[ "$since" =~ ^[0-9]+$ ]] && [ "$since" -ge "$SLEEP_START" ]; then
+        [ -n "$DRY_RUN" ] && say "$name：醒來後才掛上的，沒問題"
+        return
+    fi
+    say "$name 開始暫停或休眠前就掛著、一路休眠到現在，醒來後再試著退出一次"
+    [ -n "$DRY_RUN" ] && return
     systemctl stop "$unit"
     if systemctl is-active -q "$unit"; then
-        logger -t "$TAG" "$name 喚醒後還是退不掉，通知使用者"
+        say "$name 醒來後還是退不掉，通知使用者"
         problems+=("$name")
     else
-        logger -t "$TAG" "$name 已在喚醒後退出"
+        say "$name 已在醒來後退出"
     fi
 }
 
 check boot-efi.mount "開機分割區（ESP）"
 check run-media-h8586-Data.mount "D 槽"
 
+# 3. 還是退不掉就通知
 if [ ${#problems[@]} -gt 0 ]; then
     list=$(IFS='、'; echo "${problems[*]}")
+    USER_ID=$(id -u "$USER_NAME")
     runuser -u "$USER_NAME" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$USER_ID/bus" \
         notify-send -a "休眠檢查" -u critical -i dialog-warning "休眠喚醒提醒" \
         "休眠前${list}沒有退出（當時有程式正在使用）。如果休眠期間你進過 Windows 並改過它，請先不要在 Fedora 存檔進去，關掉用到它的程式後重新開機。"

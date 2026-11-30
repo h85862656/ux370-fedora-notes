@@ -1,0 +1,77 @@
+#!/bin/bash
+# 自己做的「先暫停再轉休眠」（ux370-fedora-notes 04f）
+#
+# 為什麼不用 systemd 內建的 suspend-then-hibernate：
+#   1. 鬧鐘叫醒時，它偶爾會誤判成「使用者叫醒」而不轉休眠，電腦就醒著耗電
+#      （systemd issue #35743，官方未修；2026-11-24 在這台實際發生過）
+#   2. 2026-11-24 轉休眠後，時鐘晶片裡留著一個沒取消的鬧鐘，把電腦從休眠開機
+# 這裡改成：
+#   - 暫停前自己在時鐘晶片設鬧鐘，並記下「鬧鐘時間」
+#   - 醒來時比對現在時間：到了鬧鐘時間 → 是鬧鐘叫醒的，轉休眠；
+#     還沒到 → 是使用者提早叫醒的，取消鬧鐘
+#   - 任何休眠前都先清掉時鐘晶片的鬧鐘，避免被叫起來開機
+#
+# 用法（由 systemd 服務呼叫）：
+#   arm     開始暫停前：設鬧鐘
+#   resume  從暫停醒來後：判斷要不要轉休眠
+#   clear   開始休眠前：清掉鬧鐘
+# 暫停多久轉休眠，設定在 /etc/ux370-s2h.conf 的 DELAY_SEC（秒）。
+
+TAG=ux370-s2h
+STATE_DIR=/run/ux370-s2h
+DEADLINE_FILE=$STATE_DIR/deadline
+WAKEALARM=/sys/class/rtc/rtc0/wakealarm
+DELAY_SEC=10800
+[ -r /etc/ux370-s2h.conf ] && . /etc/ux370-s2h.conf
+
+log() { logger -t "$TAG" "$*"; }
+at() { date -d "@$1" '+%m/%d %H:%M:%S'; }
+# 秒數換成好讀的時間：X 小時 Y 分、X 分鐘、X 秒
+dur() {
+    if [ "$1" -ge 3600 ]; then
+        if [ $(( $1 % 3600 / 60 )) -gt 0 ]; then echo "$(( $1 / 3600 )) 小時 $(( $1 % 3600 / 60 )) 分"; else echo "$(( $1 / 3600 )) 小時"; fi
+    elif [ "$1" -ge 60 ]; then echo "$(( $1 / 60 )) 分鐘"
+    else echo "$1 秒"; fi
+}
+# 寫 0 是清掉鬧鐘；時鐘晶片已經有鬧鐘時不能直接寫新的，要先清掉
+clear_alarm() { echo 0 > "$WAKEALARM" 2>/dev/null; }
+
+case "$1" in
+arm)
+    now=$(date +%s)
+    deadline=$((now + DELAY_SEC))
+    mkdir -p "$STATE_DIR"
+    clear_alarm
+    if echo "$deadline" > "$WAKEALARM"; then
+        echo "$deadline" > "$DEADLINE_FILE"
+        log "開始暫停：鬧鐘設在 $(at "$deadline")，到時候還沒人用就轉休眠"
+    else
+        rm -f "$DEADLINE_FILE"
+        log "設定鬧鐘失敗，這次暫停不會自動轉休眠"
+    fi
+    ;;
+resume)
+    # 沒有鬧鐘紀錄（例如設定失敗）就什麼都不做
+    [ -r "$DEADLINE_FILE" ] || exit 0
+    deadline=$(cat "$DEADLINE_FILE")
+    rm -f "$DEADLINE_FILE"
+    clear_alarm
+    now=$(date +%s)
+    # 鬧鐘在 deadline 那一刻叫醒，醒來時一定已經過了；留 5 秒誤差
+    if [ "$now" -ge $((deadline - 5)) ]; then
+        log "暫停滿 $(dur "$DELAY_SEC")，由鬧鐘叫醒（鬧鐘 $(at "$deadline")），現在轉休眠"
+        systemctl hibernate --check-inhibitors=no || log "轉休眠失敗，維持醒著"
+    else
+        log "提早醒來，離轉休眠還有 $(dur $(( deadline - now )))，取消鬧鐘"
+    fi
+    ;;
+clear)
+    clear_alarm
+    rm -f "$DEADLINE_FILE"
+    ;;
+*)
+    echo "用法：$0 arm|resume|clear" >&2
+    exit 2
+    ;;
+esac
+exit 0

@@ -1,10 +1,10 @@
 [Unit]
 Description=休眠喚醒後檢查 ESP、D 槽是否還掛著（ux370-fedora-notes 04f）
-After=hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/libexec/ux370-check-mounts-after-resume
 
 [Install]
-WantedBy=hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

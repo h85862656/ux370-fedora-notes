@@ -1,0 +1,10 @@
+[Unit]
+Description=先暫停再轉休眠：開始暫停前設鬧鐘（ux370-fedora-notes 04f）
+Before=systemd-suspend.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/ux370-suspend-then-hibernate arm
+
+[Install]
+WantedBy=suspend.target

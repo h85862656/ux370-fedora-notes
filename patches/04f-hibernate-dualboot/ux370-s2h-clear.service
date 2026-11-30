@@ -1,0 +1,10 @@
+[Unit]
+Description=先暫停再轉休眠：開始休眠前清掉時鐘晶片的鬧鐘（ux370-fedora-notes 04f）
+Before=systemd-hibernate.service systemd-hybrid-sleep.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/ux370-suspend-then-hibernate clear
+
+[Install]
+WantedBy=hibernate.target hybrid-sleep.target

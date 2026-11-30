@@ -7,7 +7,7 @@
 
 - 機型：ASUS ZenBook UX370UAR
 - 系統：Fedora 44
-- 桌面環境：GNOME Shell 50.6（2026-10-24 確認）
+- 桌面環境：GNOME Shell 50.6（2026-11-30 確認）
 
 ## 項目清單 Issues
 
@@ -28,7 +28,7 @@ issues/on-hold/      暫緩 On Hold
 
 | # | 項目 Item | 狀態 Status | 詳細內容 Details |
 |---|---|---|---|
-| 04 | 1TB SSD 磁碟空間調整（雙系統，⚠️ 破壞性） | 進行中 In Progress | [issues/in-progress/04-ssd-repartition.md](issues/in-progress/04-ssd-repartition.md)（分割調整完成，雙系統開機都驗證通過；04f 休眠可用，Fedora 休眠時可安全進 Windows；剩休眠按鈕、C/D 槽睡眠時是否退出；之後 04g 討論） |
+| 04 | 1TB SSD 磁碟空間調整（雙系統，⚠️ 破壞性） | 進行中 In Progress | [issues/in-progress/04-ssd-repartition.md](issues/in-progress/04-ssd-repartition.md)（分割調整完成，雙系統開機都驗證通過；04f 休眠、休眠按鈕、暫停 3 小時自動轉休眠都完成，Fedora 休眠時可安全進 Windows；剩系統更新後重測、還原方式頁面；之後 04g 討論） |
 | 08 | Chrome 關機沒等到正常結束，顯示「意外結束」 | 進行中 In Progress | [issues/in-progress/08-chrome-shutdown-grace-period.md](issues/in-progress/08-chrome-shutdown-grace-period.md) |
 | 01b | 省電模式下開機，輸入法圖示消失、無法切換中英文 | 待處理 To-do | [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) |
 | 02a | 觸控輸入無法自動彈出虛擬鍵盤 → 手動按鈕呼叫/關閉 | 待處理 To-do | [issues/to-do/02a-virtual-keyboard-button.md](issues/to-do/02a-virtual-keyboard-button.md) |
