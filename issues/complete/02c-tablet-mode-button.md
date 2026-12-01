@@ -53,6 +53,8 @@ gnome-extensions enable tablet-mode-toggle@local
 擴充套件裝好後**必須登出再登入**才會生效（Wayland 不支援重載 GNOME Shell）。
 `.socket` 檔裡的 `SocketGroup=` 寫死成 `h8586`，換機器時要改成該機器的使用者。
 
+**2026-12-01 Fedora 45 升級造成的修正**：升級到 Fedora 45（GNOME 51.1）後，平板模式按鈕消失——GNOME 51 會停用 `metadata.json` 只標示支援到 50 的擴充套件（狀態 OUT OF DATE）。修正：在 `shell-version` 加上 `"51"`（repo 副本已同步），登出再登入後恢復，實測可以切換平板模式。程式本身不用改。同一次升級影響的其他項目見 README「共同背景知識」。
+
 ## 使用方式
 
 - 一般操作：右上角系統選單 →「平板模式」按鈕，按一下進入、再按一下退出。

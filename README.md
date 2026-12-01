@@ -6,8 +6,8 @@
 ## 硬體/系統資訊
 
 - 機型：ASUS ZenBook UX370UAR
-- 系統：Fedora 44
-- 桌面環境：GNOME Shell 50.6（2026-11-30 確認）
+- 系統：Fedora 45（2026-12-01 從 Fedora 44 升級）
+- 桌面環境：GNOME Shell 51.1（2026-12-01 確認）
 
 ## 項目清單 Issues
 
@@ -28,7 +28,7 @@ issues/on-hold/      暫緩 On Hold
 
 | # | 項目 Item | 狀態 Status | 詳細內容 Details |
 |---|---|---|---|
-| 04 | 1TB SSD 磁碟空間調整（雙系統，⚠️ 破壞性） | 進行中 In Progress | [issues/in-progress/04-ssd-repartition.md](issues/in-progress/04-ssd-repartition.md)（分割調整完成，雙系統開機都驗證通過；04f 休眠、休眠按鈕、暫停 3 小時自動轉休眠都完成，Fedora 休眠時可安全進 Windows；剩系統更新後重測、還原方式頁面；之後 04g 討論） |
+| 04 | 1TB SSD 磁碟空間調整（雙系統，⚠️ 破壞性） | 進行中 In Progress | [issues/in-progress/04-ssd-repartition.md](issues/in-progress/04-ssd-repartition.md)（分割調整完成，雙系統開機都驗證通過；04f 休眠、休眠按鈕、暫停 3 小時自動轉休眠都完成，Fedora 休眠時可安全進 Windows；2026-12-01 新配置整碟備份完成並驗證、升級 Fedora 45，重測進行中；剩重測、還原方式頁面；之後 04g 討論） |
 | 08 | Chrome 關機沒等到正常結束，顯示「意外結束」 | 進行中 In Progress | [issues/in-progress/08-chrome-shutdown-grace-period.md](issues/in-progress/08-chrome-shutdown-grace-period.md) |
 | 01b | 省電模式下開機，輸入法圖示消失、無法切換中英文 | 待處理 To-do | [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) |
 | 02a | 觸控輸入無法自動彈出虛擬鍵盤 → 手動按鈕呼叫/關閉 | 待處理 To-do | [issues/to-do/02a-virtual-keyboard-button.md](issues/to-do/02a-virtual-keyboard-button.md) |
@@ -36,7 +36,7 @@ issues/on-hold/      暫緩 On Hold
 | 05 | 確認側邊音量鍵是否正常 | 待處理 To-do | [issues/to-do/05-volume-key-check.md](issues/to-do/05-volume-key-check.md) |
 | 06 | 側邊指紋辨識 Goodix GXFP3200 (SPI) 無官方驅動 | 待處理 To-do | [issues/to-do/06-fingerprint-reader.md](issues/to-do/06-fingerprint-reader.md) |
 | 09 | LINE 擴充套件像 PWA 一樣獨立顯示在工作列 | 待處理 To-do | [issues/to-do/09-line-extension-standalone-icon.md](issues/to-do/09-line-extension-standalone-icon.md) |
-| 00 | 電池瓦數顯示錯誤（GNOME 擴充功能） | 已完成 Complete | [issues/complete/00-battery-wattage-display.md](issues/complete/00-battery-wattage-display.md)（已回報上游，等待回覆） |
+| 00 | 電池瓦數顯示錯誤（GNOME 擴充功能） | 已完成 Complete | [issues/complete/00-battery-wattage-display.md](issues/complete/00-battery-wattage-display.md)（上游已在 v23 修好，2026-07-20） |
 | 01a | Shift 單擊切換中英文偶爾失效（掉鍵） | 已完成 Complete | [issues/complete/01a-shift-key-drop.md](issues/complete/01a-shift-key-drop.md)（本機已修復，已回報上游 Codeberg，尚未合併；⚠️ 目前暫時換回 bug 版本蒐集樣本中，詳見檔案內警示） |
 | 02c | 新增手動按鈕：一鍵進入/退出平板模式 | 已完成 Complete | [issues/complete/02c-tablet-mode-button.md](issues/complete/02c-tablet-mode-button.md) |
 | 02d | 平板模式下自動關觸控板 + 自動旋轉開關按鈕 | 已完成 Complete | [issues/complete/02d-tablet-mode-peripherals.md](issues/complete/02d-tablet-mode-peripherals.md)（三個目標都由 02c + GNOME 內建自動滿足，無需開發） |
@@ -65,6 +65,7 @@ issues/on-hold/      暫緩 On Hold
 
 - **電源模式對應**：GNOME 的省電/平衡/效能三檔，實際是靠 `tuned-ppd`（不是 `power-profiles-daemon`）映射到 tuned profile：`power-saver→powersave`、`balanced→balanced(-battery)`、`performance→throughput-performance`。對應表本身就是系統上的 `/etc/tuned/ppd.conf`，直接看那個檔案即可（2026-08-05 重新確認：`tuned-ppd` active、`power-profiles-daemon` inactive，且電池供電時 `balanced` 會再細分成 `balanced-battery`）。注意 [issues/complete/01a-shift-key-drop.md](issues/complete/01a-shift-key-drop.md) 只用到「省電模式會讓 CPU 效能狀態變低」這個結論，並沒有記錄這張對應表。
 - **電池充電上限不穩定（2026-12-01 記錄，使用者暫不處理）**：充電上限是 GNOME「設定 → 電源」的「保護電池健康」（透過 UPower，低於 75% 才開始充、充到 80% 停止；`/sys/class/power_supply/BAT0/charge_control_end_threshold` 也顯示 80）。實際上**有時會停、有時不會**：2026-12-01 插電充到 80% 後繼續充到 92%（11/26、11/27 的電量紀錄也出現過 85%、94%）；使用者把這個設定關掉再打開後，就停止充電（92%，`Not charging`）。原因還沒查。順帶記錄電池健康度：目前充滿容量 29.48 Wh／出廠 39.04 Wh＝76%，充放電 378 次。
+- **Fedora 45 升級（2026-12-01）造成的修正**：從 Fedora 44 升級到 45（GNOME Shell 50.6 → 51.1、systemd 259 → 262、密碼鑰匙圈 gnome-keyring → oo7，舊資料自動搬移）。**GNOME 51 會停用所有只標示支援到 50 的擴充套件**，這次被停用的有：[00](issues/complete/00-battery-wattage-display.md) 電池瓦數、[02c](issues/complete/02c-tablet-mode-button.md) 平板模式按鈕、[11](issues/complete/11-hide-dark-mode-toggle.md) 隱藏深色模式、[04f](issues/in-progress/04-ssd-repartition.md) 休眠按鈕。修正方式都一樣：在各自 `metadata.json` 的 `shell-version` 加上 `"51"`，登出再登入；程式本身不用改（[GNOME 51 的移植說明](https://gjs.guide/extensions/upgrading/gnome-shell-51.html)列出的改變它們都沒用到）。04f 的休眠與雙系統保護設定升級後都還在，休眠與感測器已實測正常，其餘項目重測中（見 04f「剩下的事」）。升級後新出現一則 IBus 訊息 `Set global engine failed`，中文輸入正常，觀察中。**下次升級 Fedora（GNOME 52）會再遇到同樣的事**：先看「擴充功能」App 裡哪些顯示版本過舊，照同樣方式處理
 - **已知但尚未深入診斷的舊觀察**：之前測試 Shift 掉鍵問題時，曾發現「接電源或不接電源、只要電源模式是省電，重開機到 GNOME 桌面時，輸入法中英切換圖示不會顯示，也點不到、Shift 也切不了」——這是 [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) 的現象，判斷可能跟掉鍵是不同成因。
 - **側邊音量鍵的時好時壞歷史**：剛裝好 Fedora 時側邊音量鍵一開始是失效的；後來某次開機發現變正常了，當時判斷可能是某次系統更新順便修好的（沒有確認是哪次更新、也沒有深究原因）；再之後又失效了一次（同樣懷疑可能又是某次更新造成，沒有實際證據），而且這次沒有再自己恢復，才因此開了 [issues/to-do/05-volume-key-check.md](issues/to-do/05-volume-key-check.md) 這個項目要實際分析解決。
 - **同款硬體參考筆記**：見下方「參考資料」。跟 [issues/to-do/02b-hinge-angle-sensor.md](issues/to-do/02b-hinge-angle-sensor.md)（Hinge Sensor）、[issues/to-do/06-fingerprint-reader.md](issues/to-do/06-fingerprint-reader.md)（指紋辨識無驅動）直接相關。

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>Acronis 2019 整碟備份流程 v2</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif; font-size: 12.5pt; line-height: 1.6; color: #111; }
+h1 { font-size: 20pt; margin: 0 0 4pt 0; }
+h2 { break-after: avoid; font-size: 15pt; margin: 16pt 0 6pt 0; padding: 3pt 8pt; background: #1f4e79; color: #fff; }
+h3 { break-after: avoid; font-size: 13pt; margin: 10pt 0 4pt 0; color: #1f4e79; }
+.sub { color: #555; font-size: 10.5pt; margin-bottom: 8pt; }
+.warn { border: 2pt solid #c00000; background: #fff2f2; padding: 6pt 10pt; margin: 8pt 0; }
+.note { border: 1pt solid #1f4e79; background: #eef4fb; padding: 6pt 10pt; margin: 8pt 0; }
+.ok { border: 1pt solid #2e7d32; background: #eef8ee; padding: 6pt 10pt; margin: 8pt 0; }
+tr, .warn, .note, .ok { break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 11.5pt; }
+th, td { border: 1pt solid #999; padding: 4pt 6pt; vertical-align: top; }
+th { background: #e6e6e6; }
+ol > li { break-inside: avoid; }
+ol, ul { margin: 4pt 0 4pt 18pt; padding: 0; }
+li { margin: 3pt 0; }
+.en { font-family: "DejaVu Sans Mono", monospace; font-size: 10.5pt; color: #333; }
+.big { font-size: 14pt; font-weight: bold; }
+</style></head>
+<body>
+
+<h1>Acronis True Image 2019 整碟備份流程</h1>
+<div class="sub">UX370（KINGSTON 1 TB SSD，2026-10-23 重新分割後的新配置）｜第 2 版（加入完整驗證步驟）｜2026-12-01 製作｜備份存到 512 GB SanDisk 隨身碟</div>
+
+<div class="warn"><span class="big">⚠️ 整個過程只按「備份」和「驗證」相關的選項。</span><br>
+看到 <b>還原／復原／Recovery</b>、<b>複製磁碟／Clone Disk</b>、<b>新增磁碟／Add New Disk</b> 這類選項<b>都不要按</b>——它們會覆蓋硬碟。<br>
+任何一步跟手冊不一樣、或出現錯誤訊息：<b>停手、用手機拍照</b>，不要自己嘗試修。</div>
+
+<h2>一、這次要做什麼</h2>
+<ul>
+<li>用 <b>Acronis True Image 2019 開機隨身碟（標籤 <span class="en">ACRONIS_MED</span>，115 GB）</b>開機，把整顆 KINGSTON 1 TB SSD（8 個分割區，Windows＋Fedora 全部）<b>逐磁區</b>備份到 SanDisk 隨身碟。</li>
+<li>為什麼用開機隨身碟：備份時 Windows 和 Fedora 都沒在執行，硬碟內容不會在途中變動。</li>
+<li>為什麼要「逐磁區」：Acronis 認不得 Fedora 的 btrfs 格式，逐磁區才能把 Fedora、swap 也完整備份。10/21 那份就是這樣做的。</li>
+<li>預計時間：<b>備份約 3 小時，驗證再加約 1 小時</b>。檔案大小預估 130～170 GB，SanDisk 目前剩 336 GB，夠用。</li>
+<li><b>備份做完一定要驗證</b>（第六段或第九段，二選一）。這份備份是唯一能還原現在硬碟配置的備份；驗證通過後才刪舊的 10/21 備份。</li>
+</ul>
+
+<h2>二、準備（在 Fedora 裡完成）</h2>
+<table>
+<tr><th style="width:8%">✓</th><th>項目</th><th>說明</th></tr>
+<tr><td>☐</td><td><b>Windows 上次是「關機」，不是休眠</b></td><td>如果不確定，先從 GRUB 進 Windows，用開始選單的「關機」關一次，再回到 Fedora。Windows 在休眠狀態時，C 槽的內容是不完整的。</td></tr>
+<tr><td>☐</td><td><b>把這份 PDF 放到另一台電腦或手機</b></td><td>備份時這台電腦被 Acronis 佔著，只能用別的裝置看這份流程。</td></tr>
+<tr><td>☐</td><td>存好所有工作、關掉程式</td><td></td></tr>
+<tr><td>☐</td><td><b>USB-C 集線器（要有充電孔）</b></td><td>這台只有 2 個 USB-C 插孔。要同時接：充電器、Acronis 2019 隨身碟（ACRONIS_MED）、SanDisk 隨身碟。<br><b>不建議</b>只用電池備份——這台電池老化（剩出廠容量 76%），撐不撐得過 3 小時不確定，備份到一半沒電會失敗。</td></tr>
+<tr><td>☐</td><td>接好：充電器、兩支隨身碟</td><td>確認右上角電池圖示顯示有接電源。</td></tr>
+<tr><td>☐</td><td><b>Fedora 用「關機」</b></td><td>系統選單 → 電源圖示 → <b>關機…</b>。<b>不要</b>按「休眠」或「暫停」。</td></tr>
+</table>
+
+<h2>三、從 Acronis 隨身碟開機</h2>
+<ol>
+<li>電腦完全關機後，按電源鍵開機，<b>馬上連續按 Esc 鍵</b>（每秒按一下），直到出現開機選單。</li>
+<li>開機選單裡選 Acronis 隨身碟（名稱可能是隨身碟廠牌，有 <span class="en">UEFI:</span> 開頭的就選那個）。</li>
+<li>如果出現的是熟悉的 <b>GRUB 選單</b>（Fedora／Windows Boot Manager）→ 代表 Esc 按晚了：選 Fedora 開機後再「關機」，重來一次。</li>
+<li>會先出現 Acronis 的開機選單，有 5 個選項。<b>15 秒內</b>用方向鍵選 <b>Acronis True Image (64-bit)</b>，按 Enter。<br>
+⚠️ 15 秒內沒選，會自動選「Start Windows」跳去平常的開機（GRUB）→ 選 Fedora 開機後「關機」，重來一次。<br>
+不要選 <span class="en">Acronis System Report</span>（那是產生系統報告用的）。</li>
+<li>等 Acronis 載入（可能要 1～2 分鐘）。</li>
+</ol>
+
+<h2>四、選擇要備份的硬碟</h2>
+<ol>
+<li>主畫面選 <b>備份</b> <span class="en">（Backup）</span> → <b>磁碟與磁碟分割區備份</b> <span class="en">（Disks and partitions backup）</span>。</li>
+<li>出現硬碟清單時，找 <b>KINGSTON SA2000M81000G</b>（約 931.5 GB）。<b>勾整顆硬碟最上面那一格</b>（硬碟名稱那一列），讓底下 8 個分割區全部被勾到。</li>
+<li><b>不要</b>勾 SanDisk 隨身碟和 Acronis 隨身碟。</li>
+<li>核對 8 個分割區的大小（Acronis 用 1 GB = 1024 MB，數字會跟下表差不多，差一點點沒關係）：</li>
+</ol>
+<table>
+<tr><th>#</th><th>內容</th><th>大小約</th><th>Acronis 可能顯示的格式</th></tr>
+<tr><td>1</td><td>微軟保留區</td><td>128 MB</td><td>未格式化／Unformatted</td></tr>
+<tr><td>2</td><td>開機分割區（ESP）</td><td>260 MB</td><td>FAT32</td></tr>
+<tr><td>3</td><td>Windows C 槽</td><td>300.1 GB</td><td>NTFS</td></tr>
+<tr><td>4</td><td>Windows 修復環境</td><td>2 GB</td><td>NTFS</td></tr>
+<tr><td>5</td><td>D 槽 Data</td><td>416.7 GB</td><td>NTFS</td></tr>
+<tr><td>6</td><td>swap（Fedora 休眠用）</td><td>24 GB</td><td>Linux swap</td></tr>
+<tr><td>7</td><td>Fedora /boot</td><td>2 GB</td><td>Ext4</td></tr>
+<tr><td>8</td><td>Fedora 系統與家目錄</td><td>186.4 GB</td><td>未知／Unknown（btrfs 認不得，正常）</td></tr>
+</table>
+<div class="note">清單裡的分割區數量或大小跟上表差很多（例如少了一個）→ 停手、拍照，按「取消」回 Fedora 問 Claude。</div>
+
+<h2>五、選擇存放位置與檔名</h2>
+<ol>
+<li>按 <b>下一步</b> <span class="en">（Next）</span>，選 <b>建立新的備份</b> <span class="en">（Create new backup archive）</span>，按 <b>瀏覽</b> <span class="en">（Browse）</span>。</li>
+<li>找 <b>SanDisk 隨身碟上約 460 GB 的 NTFS 分割區</b>（點進去應該看得到 <span class="en">backup_image</span>、<span class="en">可以刪了</span> 等資料夾）。<br>⚠️ 不要選到 KINGSTON 硬碟上的分割區（C 槽、D 槽）。</li>
+<li>點進 <span class="en">backup_image</span> 資料夾（目前是空的）。</li>
+<li>檔名輸入：<span class="en big">UX370_after_repartition_20261201</span><br>（Acronis 會自己在後面加上 <span class="en">_full_b1_s1_v1.tib</span>，正常。）</li>
+</ol>
+
+<h2>六、設定選項（最重要：逐磁區）</h2>
+<p>找到 <b>選項</b> <span class="en">（Options／Backup options）</span>，可能在畫面上方的連結、或流程中的一頁。</p>
+<table>
+<tr><th>選項</th><th>要設成</th><th>說明</th></tr>
+<tr><td><b>映像建立模式</b><br><span class="en">Image creation mode</span></td><td><b>逐磁區備份</b><br><span class="en">Back up sector-by-sector</span></td><td><b>一定要勾。</b>可能在「進階」<span class="en">（Advanced）</span>或「磁碟備份選項」底下。</td></tr>
+<tr><td><b>建立後驗證</b><br><span class="en">Validate backup when created</span></td><td><b>找得到就勾</b></td><td>備份完會接著自動驗證，約多 1 小時，做完就<b>不用</b>再做第九段。<br>找不到也<b>不要停下來</b>，備份照做，之後照第九段進 Windows 驗證。</td></tr>
+<tr><td>壓縮等級 <span class="en">Compression</span></td><td>維持預設（一般／Normal）</td><td></td></tr>
+<tr><td>分割檔案 <span class="en">Splitting</span></td><td>維持預設（自動）</td><td>SanDisk 是 NTFS，可以放大檔案。</td></tr>
+<tr><td>完成後關機 <span class="en">Shut down after</span></td><td><b>不要勾</b></td><td>完成後要看結果、拍照。</td></tr>
+</table>
+<div class="note">如果到處都找不到「逐磁區」：拍下選項畫面，按「取消」，回 Fedora 問 Claude。<b>不要</b>在沒有逐磁區的情況下繼續（Fedora 的 btrfs 可能備份不完整）。</div>
+
+<h2>七、開始備份</h2>
+<ol>
+<li>最後會出現<b>摘要</b> <span class="en">（Summary）</span>畫面。確認：
+  <ul><li>來源：KINGSTON SA2000M81000G 整顆（8 個分割區）</li>
+  <li>目的地：SanDisk 隨身碟的 backup_image 資料夾</li>
+  <li>選項：逐磁區（有勾驗證的話，也會列出驗證）</li></ul>
+  <b>拍一張照</b>，再按 <b>繼續</b> <span class="en">（Proceed）</span>。</li>
+<li>出現進度條，預計約 3 小時。有勾驗證的話，備份跑完會<b>接著跑驗證</b>（畫面可能顯示 <span class="en">Validating</span>），約再 1 小時。<b>驗證跑完之前不要關掉。</b></li>
+<li>這段期間：<b>螢幕保持打開</b>，不要拔任何一支隨身碟或集線器，不要碰電源鍵。</li>
+</ol>
+
+<h2>八、完成後</h2>
+<ol>
+<li>看到「<b>成功</b>」<span class="en">（succeeded／completed successfully）</span>、沒有任何紅色錯誤的訊息 → <b>拍照</b>（要看得到檔名、大小、花費時間）。</li>
+<li><b>有勾驗證的話</b>：確認訊息裡<b>驗證也成功</b>，不是只有備份完成。看不出來有沒有驗證過，就當作沒驗證，之後照第九段做。</li>
+<li>關掉 Acronis（右上角的 X 或「關機／Shut down」）。</li>
+<li><b>拔掉 Acronis 2019 隨身碟</b>（SanDisk 可以留著）。</li>
+<li>按電源鍵開機 → GRUB 選 <b>Fedora</b>。</li>
+<li>回到 Claude Code，告訴 Claude 備份完成，附上照片。Claude 會唯讀檢查檔案。</li>
+<li><b>驗證通過後</b>（Acronis 裡或第九段），才刪掉 <span class="en">可以刪了</span> 資料夾裡 10/21 的舊備份。</li>
+</ol>
+
+<h2>九、在 Windows 驗證（第六段沒勾到驗證時才做）</h2>
+<p>用 Windows 裡的 <b>Acronis True Image for Kingston</b>。10/22 用這個方法驗證過兩份備份，都成功。約 30～60 分鐘。</p>
+
+<h3>1. 進 Windows 前（在 Fedora）</h3>
+<ul>
+<li>接著 SanDisk 隨身碟和充電器。</li>
+<li>Fedora 用「關機」或「重新啟動」，<b>不要</b>休眠。開機時在 GRUB 選 <b>Windows Boot Manager</b>。</li>
+</ul>
+
+<h3>2. 確認 Acronis 有沒有安裝</h3>
+<ul>
+<li>開始選單搜尋「Acronis」。</li>
+<li>沒安裝：執行 SanDisk 根目錄的 <span class="en">AcronisTrueImageForKingston_40936.exe</span>（這台內建的就是 Kingston SSD，可以啟用）。</li>
+</ul>
+
+<h3>3. 把這次的備份加進清單</h3>
+<ul>
+<li>左側點「<b>備份</b>」。</li>
+<li>清單裡<b>不會有</b>這次的備份（它是開機隨身碟做的，不是這套軟體做的）。清單最下方「<b>新增備份</b>」旁的小箭頭 ▼ →「<b>新增現有備份</b>」→ 瀏覽到：<br>
+<span class="en">SanDisk 隨身碟（上次是 E:）\backup_image\UX370_after_repartition_20261201_full_b1_s1_v1.tib</span><br>
+（後半段以實際檔名為準。）</li>
+<li>清單裡可能還有舊的項目（<span class="en">UX370_before_move_disk</span>、<span class="en">KINGSTON SA2000M81000G…</span>），那是舊備份：<b>不要選</b>，這時候也不要去刪清單項目。</li>
+</ul>
+
+<h3>4. 執行驗證</h3>
+<p>選中<b>這次的備份</b>（名稱有 <span class="en">after_repartition</span>），找「<b>驗證</b>」。上次就是在「備份」頁選中項目後找到的。找不到時依序看：</p>
+<ol>
+<li>右邊的齒輪圖示 →「驗證」</li>
+<li>「立即備份」或「復原」按鈕旁的小箭頭 ▼ →「驗證」（<b>只按小箭頭，不要按「復原」本身</b>）</li>
+<li>在備份項目上按右鍵 →「驗證」</li>
+<li>上方「工具」→「驗證備份」</li>
+</ol>
+<p>清單裡的速度、所用時間顯示「-」是正常的（10/21 那份也一樣）。</p>
+
+<h3>5. 等待與結果</h3>
+<ul>
+<li>約 30～60 分鐘。期間不要拔隨身碟、不要讓電腦睡眠、不要關閉 Acronis。</li>
+</ul>
+<table>
+<tr><th>看到什麼</th><th>意思</th><th>下一步</th></tr>
+<tr><td>「備份有效」「驗證成功」或綠色勾勾</td><td>成功：備份可用</td><td>截圖，回 Fedora</td></tr>
+<tr><td>「備份已損毀」「驗證失敗」或任何錯誤</td><td>失敗：備份不能用</td><td>截圖，回 Fedora 問 Claude。<b>不要刪 10/21 那份</b>，備份要重做</td></tr>
+</table>
+
+<h3>6. 回 Fedora</h3>
+<ul>
+<li>Windows 用「<b>關機</b>」或「<b>重新啟動</b>」，<b>不要</b>用休眠。</li>
+<li>告訴 Claude：成功或失敗（附截圖）、花了多久、任何錯誤訊息。</li>
+</ul>
+
+<h2>十、萬一出問題</h2>
+<table>
+<tr><th style="width:35%">狀況</th><th>怎麼做</th></tr>
+<tr><td>按 Esc 沒出現開機選單，直接進 GRUB</td><td>選 Fedora 開機 → 關機 → 重新開機時更早、更快地連按 Esc。</td></tr>
+<tr><td>Acronis 選單自動跳去「Start Windows」</td><td>15 秒內沒選。選 Fedora 開機 → 關機 → 重來，選單出現後馬上選 Acronis True Image (64-bit)。</td></tr>
+<tr><td>開機選單裡沒有 Acronis 隨身碟</td><td>關機，把 Acronis 隨身碟換到集線器的另一個孔，再試一次。</td></tr>
+<tr><td>Acronis 裡看不到 KINGSTON 硬碟</td><td>拍照，按取消，回 Fedora 問 Claude。<b>不要</b>改 BIOS 設定。</td></tr>
+<tr><td>Acronis 裡看不到 SanDisk 隨身碟</td><td>拍照。關掉 Acronis 關機，換插孔再試。</td></tr>
+<tr><td>備份途中出現錯誤</td><td>拍下完整錯誤訊息。按「取消」或「確定」結束，<b>不要</b>按「重試」以外的其他選項。關機，拔 Acronis 隨身碟，開回 Fedora 問 Claude。硬碟本身不會因為備份失敗而受影響（備份只會讀 SSD）。</td></tr>
+<tr><td><b>驗證失敗</b>（Acronis 2019 或 Windows 都一樣）</td><td>拍照。<b>不要刪 10/21 那份舊備份。</b>回 Fedora 問 Claude，之後重做備份（可能要換插孔或集線器）。</td></tr>
+<tr><td>Windows 的 Acronis 裡找不到「驗證」</td><td>截圖主畫面和備份頁，帶回來討論。不要自己猜著點，<b>尤其不要點「復原」並按確認</b>——那會覆蓋硬碟。</td></tr>
+<tr><td>進度條超過 1 小時完全沒動</td><td>拍照。等到 1.5 小時還是沒動，長按電源鍵 5 秒關機，開回 Fedora 問 Claude。</td></tr>
+<tr><td>開回 Fedora 時出現奇怪畫面</td><td>拍照，不要亂按，用手機找 Claude。Windows D 槽有之前的「Fedora 緊急救援交接」檔可參考。</td></tr>
+</table>
+
+<div class="ok"><b>備份和驗證都只會「讀」SSD。</b>只要沒按到還原／復原、複製磁碟這類選項，就算備份或驗證失敗，SSD 上的 Windows 和 Fedora 都不受影響。</div>
+
+<h2>十一、對照：上次（10/21）的結果</h2>
+<ul>
+<li>檔名 <span class="en">UX370_before_move_disk_full_b1_s1_v1.tib</span>，逐磁區，「要還原的資料」931.4 GB，檔案約 121 GB（Windows 顯示）。10/22 在 Windows 用金士頓版驗證成功。</li>
+<li>這次 SSD 上多了 24 GB 的 swap、Fedora 也多用了一些空間，檔案可能大一點（130～170 GB）。</li>
+</ul>
+
+</body></html>

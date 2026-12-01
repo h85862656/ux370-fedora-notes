@@ -55,6 +55,10 @@ gsettings set org.gnome.shell enabled-extensions "[...原有項目..., 'hide-dar
 - 實際觀察：深色模式按鈕消失，其餘按鈕（平板模式、夜光模式、不要打擾、鍵盤、飛航模式、無線網路、藍牙、電源模式）全部正常保留
 - 同機的 `tablet-mode-toggle@local`（見 [02c](../complete/02c-tablet-mode-button.md)）狀態不受影響，仍為 ACTIVE
 
+### 2026-12-01 Fedora 45 升級造成的修正
+
+升級到 Fedora 45（GNOME 51.1）後，這個套件被停用、深色模式按鈕又出現——GNOME 51 會停用 `metadata.json` 只標示支援到 50 的擴充套件（狀態 OUT OF DATE）。修正：在 `shell-version` 加上 `"51"`（repo 副本已同步），登出再登入後恢復 ACTIVE，按鈕再次被隱藏。程式本身不用改。同一次升級影響的其他項目見 README「共同背景知識」。
+
 ### 資源佔用
 
 實質為零。`enable()` 在登入時執行一次 `hide()` 就結束，**沒有計時器、沒有訊號監聽、沒有背景行程**，之後不再被執行；記憶體只有一個 Extension 物件加一個陣列參照，活在本來就在跑的 `gnome-shell` 行程裡。對續航沒有可量測的影響——耗電的是週期性喚醒 CPU，這裡沒有任何東西會喚醒 CPU。

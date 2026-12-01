@@ -14,12 +14,16 @@
 # 用法（由 systemd 服務呼叫）：
 #   arm     開始暫停前：設鬧鐘
 #   resume  從暫停醒來後：判斷要不要轉休眠
-#   clear   開始休眠前：清掉鬧鐘
+#   clear   開始休眠前：清掉鬧鐘，記下當時的電量
+# 每個時間點都順便記下電池讀數（百分比、剩餘 Wh、是否充電中），
+# 從休眠醒來時會算出休眠期間用掉多少電。
 # 暫停多久轉休眠，設定在 /etc/ux370-s2h.conf 的 DELAY_SEC（秒）。
 
 TAG=ux370-s2h
 STATE_DIR=/run/ux370-s2h
 DEADLINE_FILE=$STATE_DIR/deadline
+HIBERNATE_FILE=$STATE_DIR/hibernate-start   # 開始休眠的時間和電量（/run 在記憶體裡，休眠後還在）
+BAT=/sys/class/power_supply/BAT0
 WAKEALARM=/sys/class/rtc/rtc0/wakealarm
 DELAY_SEC=10800
 [ -r /etc/ux370-s2h.conf ] && . /etc/ux370-s2h.conf
@@ -33,6 +37,20 @@ dur() {
     elif [ "$1" -ge 60 ]; then echo "$(( $1 / 60 )) 分鐘"
     else echo "$1 秒"; fi
 }
+# 電池讀數，例如「電量 66%（19.45 Wh，用電池）」
+battery() {
+    local c e st
+    c=$(cat "$BAT/capacity" 2>/dev/null); e=$(cat "$BAT/energy_now" 2>/dev/null)
+    case $(cat "$BAT/status" 2>/dev/null) in
+        Charging) st=充電中 ;; Full) st=已充滿 ;; Discharging) st=用電池 ;; *) st=插電 ;;
+    esac
+    if [ -n "$c" ] && [ -n "$e" ]; then
+        echo "電量 ${c}%（$(awk -v e="$e" 'BEGIN{printf "%.2f", e/1000000}') Wh，${st}）"
+    else
+        echo "電量讀不到"
+    fi
+}
+
 # 寫 0 是清掉鬧鐘；時鐘晶片已經有鬧鐘時不能直接寫新的，要先清掉
 clear_alarm() { echo 0 > "$WAKEALARM" 2>/dev/null; }
 
@@ -44,14 +62,22 @@ arm)
     clear_alarm
     if echo "$deadline" > "$WAKEALARM"; then
         echo "$deadline" > "$DEADLINE_FILE"
-        log "開始暫停：鬧鐘設在 $(at "$deadline")，到時候還沒人用就轉休眠"
+        log "開始暫停：鬧鐘設在 $(at "$deadline")，到時候還沒人用就轉休眠；$(battery)"
     else
         rm -f "$DEADLINE_FILE"
         log "設定鬧鐘失敗，這次暫停不會自動轉休眠"
     fi
     ;;
 resume)
-    # 沒有鬧鐘紀錄（例如設定失敗）就什麼都不做
+    # 從休眠醒來：算出休眠多久、用掉多少電
+    if [ -r "$HIBERNATE_FILE" ]; then
+        read -r t0 e0 c0 < "$HIBERNATE_FILE"
+        rm -f "$HIBERNATE_FILE"
+        now=$(date +%s); e1=$(cat "$BAT/energy_now" 2>/dev/null)
+        used=$(awk -v a="$e0" -v b="$e1" 'BEGIN{ if (a==""||b=="") print "?"; else printf "%.2f", (a-b)/1000000 }')
+        log "從休眠醒來：休眠開始於 $(at "$t0")（當時電量 ${c0}%），共 $(dur $(( now - t0 )))，用掉 ${used} Wh；現在$(battery)"
+    fi
+    # 沒有鬧鐘紀錄（不是從我們設的暫停醒來，或設定失敗）就到此為止
     [ -r "$DEADLINE_FILE" ] || exit 0
     deadline=$(cat "$DEADLINE_FILE")
     rm -f "$DEADLINE_FILE"
@@ -59,15 +85,17 @@ resume)
     now=$(date +%s)
     # 鬧鐘在 deadline 那一刻叫醒，醒來時一定已經過了；留 5 秒誤差
     if [ "$now" -ge $((deadline - 5)) ]; then
-        log "暫停滿 $(dur "$DELAY_SEC")，由鬧鐘叫醒（鬧鐘 $(at "$deadline")），現在轉休眠"
+        log "暫停滿 $(dur "$DELAY_SEC")，由鬧鐘叫醒（鬧鐘 $(at "$deadline")），現在轉休眠；$(battery)"
         systemctl hibernate --check-inhibitors=no || log "轉休眠失敗，維持醒著"
     else
-        log "提早醒來，離轉休眠還有 $(dur $(( deadline - now )))，取消鬧鐘"
+        log "提早醒來，離轉休眠還有 $(dur $(( deadline - now )))，取消鬧鐘；$(battery)"
     fi
     ;;
 clear)
     clear_alarm
     rm -f "$DEADLINE_FILE"
+    mkdir -p "$STATE_DIR"
+    echo "$(date +%s) $(cat "$BAT/energy_now" 2>/dev/null) $(cat "$BAT/capacity" 2>/dev/null)" > "$HIBERNATE_FILE"
     ;;
 *)
     echo "用法：$0 arm|resume|clear" >&2

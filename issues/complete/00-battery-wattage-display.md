@@ -2,7 +2,7 @@
 
 **狀態**：已完成 Complete
 **認領視窗**：（早期檔案，未記錄；檔案建立於 2026-07-12）
-**備註 Note**：已回報上游，等待回覆
+**備註 Note**：上游已在 v23 修好（2026-07-20）；本機仍用自己修過的 v22
 
 ## 症狀
 
@@ -50,4 +50,14 @@
 ## 上游回報
 
 - Issue: https://github.com/DarkPhilosophy/batt-watt-power-monitor/issues/10
-- 狀態：OPEN，尚無回覆
+- 作者回覆會在重構讀取 sysfs、偵測電池的程式時一起處理；另一位使用者在 Lenovo Yoga（Fedora 44 / GNOME 50.3）回報相同問題
+- **2026-07-20 作者發布 v23**，發布紀錄寫明「battery power fix (#10)」，隔天（07-21）關閉 issue（2026-12-01 查到）
+- v23 只放在 GitHub Releases；extensions.gnome.org 上最新的仍是 v22（網站版本號 19），所以「擴充功能」App 不會自動更新到 v23
+
+## 2026-12-01 Fedora 45 升級造成的修正
+
+升級到 Fedora 45（GNOME 51.1）後，面板上的瓦數消失——GNOME 51 停用了這個擴充功能（狀態 OUT OF DATE），因為 `metadata.json` 只標示支援到 GNOME 50。上游 v23 和 extensions.gnome.org 上的版本也都一樣只標到 50，沒有現成的新版可以換。
+
+修正：在本機（自己修過的 v22）`metadata.json` 的 `shell-version` 加上 `"51"`，登出再登入後恢復正常，瓦數照常浮動。同一次升級影響的其他項目見 README「共同背景知識」。[GNOME 51 的擴充功能移植說明](https://gjs.guide/extensions/upgrading/gnome-shell-51.html)列出的改變，這個擴充功能都沒用到。
+
+之後如果改裝上游 v23（或更新版），一樣要先確認它的 `metadata.json` 有沒有標示支援目前的 GNOME 版本。

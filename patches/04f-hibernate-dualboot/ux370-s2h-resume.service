@@ -1,10 +1,10 @@
 [Unit]
-Description=先暫停再轉休眠：從暫停醒來後判斷要不要轉休眠（ux370-fedora-notes 04f）
-After=suspend.target
+Description=先暫停再轉休眠：從暫停醒來後判斷要不要轉休眠；從休眠醒來時記錄電量（ux370-fedora-notes 04f）
+After=suspend.target hibernate.target hybrid-sleep.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/libexec/ux370-suspend-then-hibernate resume
 
 [Install]
-WantedBy=suspend.target
+WantedBy=suspend.target hibernate.target hybrid-sleep.target

@@ -2,6 +2,6 @@
   "uuid": "hibernate-button@local",
   "name": "Hibernate Button",
   "description": "在系統選單的電源選單裡，「暫停」下面加一個「休眠」。停用這個擴充套件就會拿掉。",
-  "shell-version": ["50"],
+  "shell-version": ["50", "51"],
   "version": 1
 }
