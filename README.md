@@ -64,6 +64,7 @@ issues/on-hold/      暫緩 On Hold
 ### 共同背景知識（每個視窗開始前都該先讀）
 
 - **電源模式對應**：GNOME 的省電/平衡/效能三檔，實際是靠 `tuned-ppd`（不是 `power-profiles-daemon`）映射到 tuned profile：`power-saver→powersave`、`balanced→balanced(-battery)`、`performance→throughput-performance`。對應表本身就是系統上的 `/etc/tuned/ppd.conf`，直接看那個檔案即可（2026-08-05 重新確認：`tuned-ppd` active、`power-profiles-daemon` inactive，且電池供電時 `balanced` 會再細分成 `balanced-battery`）。注意 [issues/complete/01a-shift-key-drop.md](issues/complete/01a-shift-key-drop.md) 只用到「省電模式會讓 CPU 效能狀態變低」這個結論，並沒有記錄這張對應表。
+- **電池充電上限不穩定（2026-12-01 記錄，使用者暫不處理）**：充電上限是 GNOME「設定 → 電源」的「保護電池健康」（透過 UPower，低於 75% 才開始充、充到 80% 停止；`/sys/class/power_supply/BAT0/charge_control_end_threshold` 也顯示 80）。實際上**有時會停、有時不會**：2026-12-01 插電充到 80% 後繼續充到 92%（11/26、11/27 的電量紀錄也出現過 85%、94%）；使用者把這個設定關掉再打開後，就停止充電（92%，`Not charging`）。原因還沒查。順帶記錄電池健康度：目前充滿容量 29.48 Wh／出廠 39.04 Wh＝76%，充放電 378 次。
 - **已知但尚未深入診斷的舊觀察**：之前測試 Shift 掉鍵問題時，曾發現「接電源或不接電源、只要電源模式是省電，重開機到 GNOME 桌面時，輸入法中英切換圖示不會顯示，也點不到、Shift 也切不了」——這是 [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) 的現象，判斷可能跟掉鍵是不同成因。
 - **側邊音量鍵的時好時壞歷史**：剛裝好 Fedora 時側邊音量鍵一開始是失效的；後來某次開機發現變正常了，當時判斷可能是某次系統更新順便修好的（沒有確認是哪次更新、也沒有深究原因）；再之後又失效了一次（同樣懷疑可能又是某次更新造成，沒有實際證據），而且這次沒有再自己恢復，才因此開了 [issues/to-do/05-volume-key-check.md](issues/to-do/05-volume-key-check.md) 這個項目要實際分析解決。
 - **同款硬體參考筆記**：見下方「參考資料」。跟 [issues/to-do/02b-hinge-angle-sensor.md](issues/to-do/02b-hinge-angle-sensor.md)（Hinge Sensor）、[issues/to-do/06-fingerprint-reader.md](issues/to-do/06-fingerprint-reader.md)（指紋辨識無驅動）直接相關。
