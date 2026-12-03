@@ -2,9 +2,9 @@
 
 **狀態**：已完成 Complete
 **認領視窗**：（早期檔案，未記錄；檔案建立於 2026-07-12）
-**備註 Note**：本機已修復（binary patch），已回報上游，尚未合併
+**備註 Note**：上游已在 ibus-chewing 2.2.0 修好（Codeberg PR #304，2026-07-20 合併）；2026-12-01 升級 Fedora 45 時隨官方套件裝上，不用再手動修
 
-**⚠️ 2026-11-20 更新：已結束實測階段。** 本機已換回官方原版 `ibus-chewing`（含原始 200ms 門檻），不再是客製 debug binary。詳見下方「進度追蹤」2026-11-20 那一段。若未來又重現掉鍵，新開 Claude session 直接讀這個檔案即可接續，不用重新診斷。
+**⚠️ 2026-12-02 更新：上游已經修好。** 2026-12-01 升級 Fedora 45 時，官方套件 `ibus-chewing` 從 2.1.7 升到 2.2.0，這版的 Shift 門檻已經是 500ms（跟本檔案的 patch 一樣），之後跟著系統更新即可。下面的「修復方式」「重建步驟」只有退回舊版時才用得到。經過見「進度追蹤」最後幾段（2026-11-20 結束實測、2026-12-02 發現上游已修好）。若未來又重現掉鍵，新開 Claude session 直接讀這個檔案即可接續，不用重新診斷。
 
 ## 症狀
 
@@ -30,6 +30,8 @@
 `runtime_status` 為 `unsupported`，代表根本沒有 runtime suspend 發生，所以不是這個機制造成的。
 
 ## 修復方式
+
+（2026-12-02 註：上游 2.2.0 用的是同一個做法，見「上游回報」。這段保留當紀錄，萬一要在舊版上重做時使用。）
 
 把 200ms 門檻改成 500ms（並修正過期的註解）。Patch 檔案：[`patches/ibus-chewing-shift-500ms.patch`](../../patches/ibus-chewing-shift-500ms.patch)
 
@@ -84,6 +86,16 @@ ibus restart
 
 ## 更新後會被覆蓋的風險
 
+**2026-12-01 起不適用**：現在用的是官方套件 2.2.0，修復就在套件裡，`dnf update` 不會把問題帶回來。想確認目前裝的版本有沒有修復：
+
+```bash
+objdump -d /usr/libexec/ibus-engine-chewing | grep -E '0x7a120|0x30d40'
+```
+
+出現 `0x7a120`（=500ms）是有修復的版本，出現 `0x30d40`（=200ms）是舊版。
+
+以下是當初用自己編譯的 binary 時的說明，保留當紀錄：
+
 **這是直接置換 `/usr/libexec/ibus-engine-chewing`，不是透過套件管理系統安裝的。**
 只要 `dnf update` 更新到新版 `ibus-chewing` 套件，這個 binary 就會被官方版本蓋掉，問題可能會回來。
 如果掉鍵問題重新出現，先檢查是不是最近更新過 `ibus-chewing`：
@@ -100,7 +112,9 @@ dnf history list | grep -i chewing
 - GitHub issue（唯讀鏡像，已由作者確認不會處理）：https://github.com/chewing/ibus-chewing/issues/290
   - 作者 kanru 回覆：「本 repo 是唯讀模式，請至 https://codeberg.org/chewing/ibus-chewing/issues 開 issue」
 - **實際追蹤處（Codeberg，主要開發現場）**：https://codeberg.org/chewing/ibus-chewing/issues/302
-  - 內容與 GitHub 那則相同（中英雙語 + 診斷過程 + patch diff），狀態：已送出，等待回覆
+  - 內容與 GitHub 那則相同（中英雙語 + 診斷過程 + patch diff）
+  - **狀態：已修好並關閉。** 2026-07-20 kanru 用 PR #304（https://codeberg.org/chewing/ibus-chewing/pulls/304，標題「chewing: increase the Shift tap timeout to 500 ms」）把門檻改成 500ms，同一天合併、關閉 #302，並發布 2.2.0。kanru 7/10 提過的「比照 Windows 版做成可調整設定」沒有做：2.2.0 的設定項目裡沒有這個選項，門檻直接寫死 500ms。
+  - 這台機器到 2026-11-20 裝的都還是 Fedora 44 的 2.1.7（平常有在更新，但 `ibus-chewing` 從 4 月後就沒再更新過），要到 2026-12-01 升級 Fedora 45 才拿到 2.2.0。這件事 2026-12-02 複查時才發現，之前沒再回去看 issue。
 - 附註：chewing/ibus-chewing 主要開發已轉移到 Codeberg，GitHub 上只留唯讀鏡像方便搜尋，之後回報進度以 Codeberg 為準
 
 ### 進度追蹤
@@ -128,4 +142,12 @@ dnf history list | grep -i chewing
   - 同期系統更新（`rpm -q --last`）：kernel 由 7.1.x 系列累積更新到 `7.3.3-200.fc44`、`gnome-shell` 更新到 `50.6-1.fc44`（10/23）、`mutter` 更新到 `50.6-2.fc44`（10/29）；`ibus-chewing` 套件本身完全沒更新。
   - **結論**：程式碼沒變但掉鍵消失，時間點跟 kernel/GNOME Shell/mutter 多次更新重疊，支持 7/13 提出的「kernel C-state/排程延遲」假設——很可能是上游系統更新間接改善了按鍵時間量測的延遲，而非 ibus-chewing 本身被修復。
   - **處置**：因為已經 4 個月沒重現，選擇讓系統恢復乾淨狀態，執行 `dnf reinstall ibus-chewing` 換回官方原版（200ms 門檻），不再維護客製 patch。若未來又出現掉鍵，`patches/` 底下的 500ms patch 跟 debug-log patch 都還在，照本檔案「重建步驟」重新操作即可。
-- **狀態：此項目的實測與診斷告一段落**，暫無待執行事項。若未來重現掉鍵，流程是：先確認是否跟本次一樣（接電源/電量/電源模式相關），再視情況套用 `patches/ibus-chewing-shift-500ms.patch`（治標）或重新套用 `patches/ibus-chewing-shift-debug-log.patch` 蒐集新樣本，蒐集足夠證據後再決定是否回覆/catch up kanru（Codeberg #302，目前仍停在 2026-07-13 那則回覆，尚未更新最新發現）。
+- **2026-11-20 當時的狀態：此項目的實測與診斷告一段落**，暫無待執行事項。若未來重現掉鍵，流程是：先確認是否跟本次一樣（接電源/電量/電源模式相關），再視情況套用 `patches/ibus-chewing-shift-500ms.patch`（治標）或重新套用 `patches/ibus-chewing-shift-debug-log.patch` 蒐集新樣本，蒐集足夠證據後再決定是否回覆/catch up kanru（Codeberg #302，目前仍停在 2026-07-13 那則回覆，尚未更新最新發現）。
+- **2026-12-02～03：Fedora 45 升級後複查，發現上游早就修好**：
+  - 2026-12-01 升級 Fedora 45 時，`ibus-chewing` 從 `2.1.7-2.fc44` 升到 `2.2.0-1.fc45`（12/01 22:14 安裝）。套件的 changelog 寫 2026-07-20「Update to 2.2.0」。
+  - `objdump -d` 反組譯：`self_handle_shift_left`/`self_handle_shift_right` 的比較常數從 `0x30d40`（200ms）變成 `0x7a120`（500ms）；沒有任何自訂 debug 符號。
+  - 查 Codeberg：kanru 2026-07-20 用 PR #304 改成 500ms、關閉 #302（細節見上方「上游回報」）。這比 7/21 開始實測還早一天，但當時沒發現。
+  - 2.2.0 的中英切換鍵預設值是 Caps Lock，這台的設定（`gsettings` 的 `chi-eng-mode-toggle`）仍是 `shift`，沒有被升級改掉。
+  - 使用者實測（2026-12-03，用電池、平衡模式）：單按 Shift 都能切換中英文。
+  - **這不能解釋 7～11 月為什麼沒再掉鍵**：那段期間機器上一直是 200ms 的版本（7/21～11/20 是自己編譯的 debug 版，11/20～12/01 是 Fedora 44 官方 2.1.7），上游的修復到 12/01 才裝上。11/20 那段「系統更新間接改善延遲」的推測仍未證實。不過現在門檻是 500ms，就算延遲又變大也不容易超過，這個問題已經沒有實際影響。
+- **狀態：已結案。** 上游已修好，本機用官方套件。若未來又掉鍵：先用「更新後會被覆蓋的風險」那段的 `objdump` 指令確認門檻是不是 500ms。如果是 500ms 還會掉，代表延遲超過 500ms，再用 `patches/ibus-chewing-shift-debug-log.patch` 蒐集樣本（這個 patch 是對 2.1.7 寫的，套到新版可能要手動調整），並到 Codeberg 開新 issue。

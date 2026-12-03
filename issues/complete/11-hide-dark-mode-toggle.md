@@ -28,6 +28,8 @@ gresource extract /usr/lib64/gnome-shell/libshell-18.so /org/gnome/shell/ui/pane
 gresource extract /usr/lib64/gnome-shell/libshell-18.so /org/gnome/shell/ui/status/darkMode.js
 ```
 
+（檔名會跟著 GNOME 版本變：寫這段時（2026-08，GNOME 50）是 `libshell-18.so`，GNOME 51 是 `libshell-51.so`。先用 `ls /usr/lib64/gnome-shell/libshell-*.so` 查目前的名稱，再換進上面的指令。）
+
 `panel.js` 裡是 `this._darkMode = new DarkModeStatus.Indicator()`。關鍵在於 `darkMode.js` **沒有**把按鈕的 `visible` 屬性 `bind_property` 到任何東西上（對照 `autoRotate.js` 就有綁 `can-lock-orientation`），所以直接呼叫 `hide()` 之後不會被系統自己改回來。這是這個做法能成立的前提。
 
 ### 完成內容
@@ -58,6 +60,8 @@ gsettings set org.gnome.shell enabled-extensions "[...原有項目..., 'hide-dar
 ### 2026-12-01 Fedora 45 升級造成的修正
 
 升級到 Fedora 45（GNOME 51.1）後，這個套件被停用、深色模式按鈕又出現——GNOME 51 會停用 `metadata.json` 只標示支援到 50 的擴充套件（狀態 OUT OF DATE）。修正：在 `shell-version` 加上 `"51"`（repo 副本已同步），登出再登入後恢復 ACTIVE，按鈕再次被隱藏。程式本身不用改。同一次升級影響的其他項目見 README「共同背景知識」。
+
+2026-12-02 複查：GNOME 51 的 `panel.js` 仍是 `this._darkMode = new DarkModeStatus.Indicator()`，`darkMode.js` 也仍沒有綁定按鈕的 `visible`，所以這個做法在 GNOME 51 照樣成立。（只看套件顯示 ACTIVE 還不夠：程式用了 `?.` 保護，欄位改名也不會報錯，只是按鈕會重新出現，所以要看程式碼才算確認。）使用者實測（2026-12-03）：系統選單裡沒有深色模式按鈕。
 
 ### 資源佔用
 

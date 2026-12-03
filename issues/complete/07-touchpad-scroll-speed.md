@@ -51,3 +51,5 @@ GNOME/libinput 的捲動速度可能可以透過 `gsettings`（`org.gnome.deskto
 - 改係數：`wsf set 0.15`（或用 `wsf-gui` 圖形介面滑桿）
 - 停用 preload：`wsf disable`，登出登入後生效
 - 完整解除安裝：跑 `~/wayland-scroll-factor/scripts/uninstall.sh`
+
+**2026-12-02 Fedora 45 升級後複查（不需修正）**：升級後（GNOME Shell 51.1、libinput 1.32.0）WSF 不用重裝、也不用重新編譯，仍正常運作：`wsf doctor` 顯示 gnome-shell 有載入它（`gnome-shell library mapped: yes`），需要攔截的 libinput 函式也都找得到（`libinput symbols:` 後面全部是 `yes`），係數仍是 `0.15`。使用者實測（2026-12-03）覺得速度可以用，但已經記不得升級前的手感，沒辦法直接比較。之後升級 Fedora，先跑 `wsf doctor` 看這兩項是不是都正常。

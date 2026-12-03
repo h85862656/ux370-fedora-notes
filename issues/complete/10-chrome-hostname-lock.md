@@ -97,3 +97,7 @@ sudo hostnamectl set-hostname "Thomas-Fedora" --pretty
   值得開新 issue。**等使用者註冊 GitLab 帳號後再去留言**，草稿內容見本次對話紀錄
   （標題：Reverse-DNS-derived transient hostname changes mid-session break apps that rely on
   hostname stability）。
+
+## 2026-12-02 Fedora 45 升級後複查（不需修正）
+
+固定主機名稱升級後仍在（`hostnamectl`：`thomas-fedora` / `Thomas-Fedora`），這次開機 NetworkManager 沒有任何改主機名稱（`set-hostname`）的紀錄，Chrome 158 正常啟動。

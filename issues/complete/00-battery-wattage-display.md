@@ -61,3 +61,5 @@
 修正：在本機（自己修過的 v22）`metadata.json` 的 `shell-version` 加上 `"51"`，登出再登入後恢復正常，瓦數照常浮動。同一次升級影響的其他項目見 README「共同背景知識」。[GNOME 51 的擴充功能移植說明](https://gjs.guide/extensions/upgrading/gnome-shell-51.html)列出的改變，這個擴充功能都沒用到。
 
 之後如果改裝上游 v23（或更新版），一樣要先確認它的 `metadata.json` 有沒有標示支援目前的 GNOME 版本。
+
+2026-12-02 複查：本機的 `library/upower.js` 跟 repo 的 `patches/batt-watt-power-monitor-upower.js` 一致，沒有被覆蓋。

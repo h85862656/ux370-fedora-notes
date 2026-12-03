@@ -47,6 +47,8 @@ gresource extract /usr/lib64/gnome-shell/libshell-18.so /org/gnome/shell/ui/stat
 gresource extract /usr/lib64/gnome-shell/libshell-18.so /org/gnome/shell/misc/systemActions.js
 ```
 
+（檔名會跟著 GNOME 版本變：寫這段時（2026-08，GNOME 50）是 `libshell-18.so`，GNOME 51 是 `libshell-51.so`。先用 `ls /usr/lib64/gnome-shell/libshell-*.so` 查目前的名稱，再換進上面的指令。）
+
 `autoRotate.js` 把按鈕的 `visible` 綁到 `SystemActions` 的 `can-lock-orientation`，而 `systemActions.js` 的 `_updateOrientationLock()` 是 `available = this._monitorManager.get_panel_orientation_managed()`——也就是「mutter 現在有沒有在接管螢幕方向」。實測顯示 mutter 只在平板模式下接管，所以按鈕跟著只在平板模式出現。
 
 相關環境事實：`iio-sensor-proxy` 服務 active、`HasAccelerometer` 為 `true`、`org.gnome.settings-daemon.peripherals.touchscreen orientation-lock` 預設 `false`（false = 沒鎖住 = 允許自動旋轉）。按鈕本身就是在切換這個 gsettings 值。
@@ -75,3 +77,9 @@ gresource extract /usr/lib64/gnome-shell/libshell-18.so /org/gnome/shell/misc/sy
 
 一般筆電模式：沒有自動旋轉按鈕、螢幕不會自動轉。
 平板模式：實體鍵盤與觸控板都沒反應、只剩螢幕觸控可用；自動旋轉按鈕出現；開啟時螢幕跟著 G-sensor 轉，關閉時固定在最後方向。
+
+### 2026-12-02 Fedora 45 升級後複查（不需修正）
+
+- 程式碼：GNOME 51 的 `autoRotate.js` 仍把按鈕的 `visible` 綁到 `can-lock-orientation`，`systemActions.js` 的 `_updateOrientationLock()` 仍是 `available = this._monitorManager.get_panel_orientation_managed()`，跟 GNOME 50 一樣。
+- 使用者實測（2026-12-03）：平板模式下觸控板與鍵盤都沒反應、自動旋轉按鈕出現；切回筆電模式後恢復正常。
+- 04 視窗重測時遇過一次「平板模式下螢幕不會轉」（2026-12-03 02:50，誤觸電源鍵暫停 3 秒又醒來之後）：螢幕旋轉服務 `iio-sensor-proxy` 沒回應，感測器晶片本身正常，關掉平板模式後恢復，之後沒有重現。跟本項目的設定無關，細節見 [04f「Fedora 45 重測」](../in-progress/04-ssd-repartition.md)。
