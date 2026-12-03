@@ -56,4 +56,4 @@
 
 **注意事項**：`~/.claude/settings.json` 是使用者層級設定，不受這台筆電硬體影響，理論上换到其他 Linux 機器只要確認 `notify-send`、`pw-play` 存在（或换成該機器上可用的播放指令）就能直接沿用。如果之後系統改用 PulseAudio 而不是 PipeWire，`pw-play` 可能要换回 `paplay`。
 
-**2026-12-02 Fedora 45 升級後複查（不需修正）**：`notify-send`、`pw-play`、兩個音效檔、`~/.claude/settings.json` 的 hooks 設定都還在；2026-12-02 實際觸發一次「工作完成」，通知正常跳出。
+**2026-12-02 Fedora 45 升級後複查（不需修正）**：`notify-send`、`pw-play`、兩個音效檔、`~/.claude/settings.json` 的 hooks 設定都還在；2026-12-02 實際觸發一次「工作完成」，通知正常跳出，聲音也有響。

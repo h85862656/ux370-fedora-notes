@@ -24,7 +24,7 @@ issues/on-hold/      暫緩 On Hold
 
 狀態改變時，檔案要跟著 `git mv` 到對應資料夾（不是只改檔案內文字），這樣 `ls issues/*/ ` 就能一眼看到全貌。
 
-上面五個是狀態的完整清單，不是「一定存在的資料夾清單」——git 不追蹤空資料夾，所以目前沒有任何項目的狀態（`blocked/`、`on-hold/`）在 repo 裡看不到對應資料夾，第一次有項目要搬進去時 `git mv` 會自動建立。
+上面五個是狀態的完整清單，不是「一定存在的資料夾清單」——git 不追蹤空資料夾，所以目前沒有任何項目的狀態（`blocked/`）在 repo 裡看不到對應資料夾，第一次有項目要搬進去時 `git mv` 會自動建立。
 
 | # | 項目 Item | 狀態 Status | 詳細內容 Details |
 |---|---|---|---|
@@ -33,7 +33,7 @@ issues/on-hold/      暫緩 On Hold
 | 01b | 省電模式下開機，輸入法圖示消失、無法切換中英文 | 待處理 To-do | [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) |
 | 02a | 觸控輸入無法自動彈出虛擬鍵盤 → 手動按鈕呼叫/關閉 | 待處理 To-do | [issues/to-do/02a-virtual-keyboard-button.md](issues/to-do/02a-virtual-keyboard-button.md) |
 | 02b | 研究 Fedora 能否讀到翻轉鉸鏈角度感測器訊號 | 待處理 To-do | [issues/to-do/02b-hinge-angle-sensor.md](issues/to-do/02b-hinge-angle-sensor.md) |
-| 05 | 確認側邊音量鍵是否正常 | 待處理 To-do | [issues/to-do/05-volume-key-check.md](issues/to-do/05-volume-key-check.md) |
+| 05 | 確認側邊音量鍵是否正常 | 暫緩 On Hold | [issues/on-hold/05-volume-key-check.md](issues/on-hold/05-volume-key-check.md)（2026-12-04 確認正常；核心 7.2 起每次開機都正常，又壞再接著查） |
 | 06 | 側邊指紋辨識 Goodix GXFP3200 (SPI) 無官方驅動 | 待處理 To-do | [issues/to-do/06-fingerprint-reader.md](issues/to-do/06-fingerprint-reader.md) |
 | 09 | LINE 擴充套件像 PWA 一樣獨立顯示在工作列 | 待處理 To-do | [issues/to-do/09-line-extension-standalone-icon.md](issues/to-do/09-line-extension-standalone-icon.md) |
 | 00 | 電池瓦數顯示錯誤（GNOME 擴充功能） | 已完成 Complete | [issues/complete/00-battery-wattage-display.md](issues/complete/00-battery-wattage-display.md)（上游已在 v23 修好，2026-07-20） |
@@ -67,7 +67,7 @@ issues/on-hold/      暫緩 On Hold
 - **電池充電上限不穩定（2026-12-01 記錄，使用者暫不處理）**：充電上限是 GNOME「設定 → 電源」的「保護電池健康」（透過 UPower，低於 75% 才開始充、充到 80% 停止；`/sys/class/power_supply/BAT0/charge_control_end_threshold` 也顯示 80）。實際上**有時會停、有時不會**：2026-12-01 插電充到 80% 後繼續充到 92%（11/26、11/27 的電量紀錄也出現過 85%、94%）；使用者把這個設定關掉再打開後，就停止充電（92%，`Not charging`）。2026-12-03 插著電暫停時是 82% 還在充，轉休眠（斷電）後到早上充到 100%。原因還沒查。順帶記錄電池健康度：目前充滿容量 29.48 Wh／出廠 39.04 Wh＝76%，充放電 378 次。
 - **Fedora 45 升級（2026-12-01）造成的修正**：從 Fedora 44 升級到 45（GNOME Shell 50.6 → 51.1、systemd 259 → 262、密碼鑰匙圈 gnome-keyring → oo7，舊資料自動搬移）。**GNOME 51 會停用所有只標示支援到 50 的擴充套件**，這次被停用的有：[00](issues/complete/00-battery-wattage-display.md) 電池瓦數、[02c](issues/complete/02c-tablet-mode-button.md) 平板模式按鈕、[11](issues/complete/11-hide-dark-mode-toggle.md) 隱藏深色模式、[04f](issues/in-progress/04-ssd-repartition.md) 休眠按鈕。修正方式都一樣：在各自 `metadata.json` 的 `shell-version` 加上 `"51"`，登出再登入；程式本身不用改（[GNOME 51 的移植說明](https://gjs.guide/extensions/upgrading/gnome-shell-51.html)列出的改變它們都沒用到）。04f 的休眠與雙系統保護設定升級後都還在，2026-12-03 全部重測通過（見 04f「Fedora 45 重測」）。同一次升級也把新酷音 `ibus-chewing` 從 2.1.7 升到 2.2.0，這版已經內建 [01a](issues/complete/01a-shift-key-drop.md) 的 Shift 修復（門檻 500ms），不用再手動修。04 以外的已完成項目在 2026-12-02～03 全部複查過：00、02c、11 加上 `"51"` 後正常；01a、02d、03、07、10 不需要修正，實測正常；各檔案都有一段「Fedora 45 升級後複查」。IBus 訊息 `Set global engine failed`：升級後幾乎每次開機都會出現（4 次出現 3 次），中文輸入正常，觀察中。這則訊息 F44 就有（2026-06-08 起保留的 224 次開機裡出現過 10 次），不是升級才新出現的，只是變得比較常見；可能跟 [01b](issues/to-do/01b-power-saver-ime-icon.md) 有關，見該檔案。**下次升級 Fedora（GNOME 52）會再遇到同樣的事**：先看「擴充功能」App 裡哪些顯示版本過舊，照同樣方式處理
 - **已知但尚未深入診斷的舊觀察**：之前測試 Shift 掉鍵問題時，曾發現「接電源或不接電源、只要電源模式是省電，重開機到 GNOME 桌面時，輸入法中英切換圖示不會顯示，也點不到、Shift 也切不了」——這是 [issues/to-do/01b-power-saver-ime-icon.md](issues/to-do/01b-power-saver-ime-icon.md) 的現象，判斷可能跟掉鍵是不同成因。
-- **側邊音量鍵的時好時壞歷史**：剛裝好 Fedora 時側邊音量鍵一開始是失效的；後來某次開機發現變正常了，當時判斷可能是某次系統更新順便修好的（沒有確認是哪次更新、也沒有深究原因）；再之後又失效了一次（同樣懷疑可能又是某次更新造成，沒有實際證據），而且這次沒有再自己恢復，才因此開了 [issues/to-do/05-volume-key-check.md](issues/to-do/05-volume-key-check.md) 這個項目要實際分析解決。
+- **側邊音量鍵的時好時壞歷史**：剛裝好 Fedora 時側邊音量鍵一開始是失效的；後來某次開機發現變正常了，當時判斷可能是某次系統更新順便修好的（沒有確認是哪次更新、也沒有深究原因）；再之後又失效了一次（同樣懷疑可能又是某次更新造成，沒有實際證據），而且這次沒有再自己恢復，才因此開了 [issues/on-hold/05-volume-key-check.md](issues/on-hold/05-volume-key-check.md) 這個項目要實際分析解決。**2026-12-04 更新**：系統紀錄顯示，以前其實是「每次開機隨機決定側邊鍵能不能用」（核心 7.0、7.1 只有四到五成的開機成功），從核心 7.2（2026-10-23）起每次都成功；目前正常，項目改為暫緩，細節見 05。
 - **同款硬體參考筆記**：見下方「參考資料」。跟 [issues/to-do/02b-hinge-angle-sensor.md](issues/to-do/02b-hinge-angle-sensor.md)（Hinge Sensor）、[issues/to-do/06-fingerprint-reader.md](issues/to-do/06-fingerprint-reader.md)（指紋辨識無驅動）直接相關。
 - **平板模式的觸發機制**：GNOME 判斷「現在是不是平板模式」的依據是 kernel 的 `SW_TABLET_MODE` 開關訊號（不是 logind 的 `TabletMode` 屬性——這台沒有；也不是硬體的 Tablet Mode Switch 裝置——這台也沒有，`/proc/bus/input/devices` 只有 Lid Switch）。只要有任何輸入裝置回報這個訊號，mutter 就會進入平板模式（停用內建鍵盤/觸控板、啟用自動旋轉與螢幕鍵盤）。[issues/complete/02c-tablet-mode-button.md](issues/complete/02c-tablet-mode-button.md) 已經用 `python3-evdev` 建立虛擬裝置實作出可用的開關 daemon，控制介面是通用的 `SET 0`/`SET 1`/`TOGGLE`/`STATUS`，[issues/to-do/02b-hinge-angle-sensor.md](issues/to-do/02b-hinge-angle-sensor.md) 做出來後可以直接當成另一個觸發來源接上去，不需要重做這一層。平板模式下自動旋轉偶爾會在暫停醒來後失效一陣子（旋轉服務沒回應，關掉平板模式再打開即可），見 [04f「Fedora 45 重測」](issues/in-progress/04-ssd-repartition.md)。
 - **每個項目都要交代資源佔用（CPU / RAM / 續航）**：這是筆電，使用者明確在意背景程式吃 CPU、吃 RAM、吃電池。**任何項目在「進度與發現」裡都要說明你的做法對這三項的影響，不能只寫「功能會動」**；如果做法會增加負擔，要講清楚增加多少、為什麼值得（2026-08-05 新增的規則，不追溯既往，說明見上方「檔案格式說明」）。已經累積出來的判斷準則：
